@@ -1,6 +1,6 @@
 # Player guide
 
-Download [RAILGUN.PRG](https://github.com/p8ug/rail-gunner/releases/download/v1.0.0/RAILGUN.PRG) from the [Rail Gunner 1.0 release](https://github.com/p8ug/rail-gunner/releases/tag/v1.0.0). On the Commander X16, put it on writable storage so the local leaderboard can save.
+Download `RAILGUN.PRG` from the [releases page](https://github.com/p8ug/rail-gunner/releases). The Life playfields and GameTank downloads below start with Rail Gunner 1.1. On the Commander X16, put it on writable storage so the local leaderboard can save.
 
 ```basic
 LOAD"RAILGUN.PRG",8,1
@@ -20,11 +20,13 @@ x16emu -c02 -mhz 8 -ram 512 -joy1 -prg RAILGUN.PRG -run -scale 2
 | Pause or resume | Enter | Start |
 | Return, or quit from the title screen | Esc | Select |
 
-On the GameTank the game is a cartridge image, `rail_gunner.gtr`, for GameTankEmulator or a flash cartridge; it is built from the source and has no release yet. The gamepad goes in port 1: the D-pad moves, A or B fires and opens a menu item, Start pauses, and C goes back. The scores are saved in the cartridge. The rules are the same; the arena is drawn much smaller, 3 by 4 pixels to a cell.
+For GameTank, download `rail_gunner.gtr` from the [releases page](https://github.com/p8ug/rail-gunner/releases) and open it in [GameTankEmulator](https://github.com/clydeshaffer/GameTankEmulator). On original hardware use `rail_gunner-flash.gtr` with the GameTank loader (`gtld`) and plug a gamepad into port 1. The D-pad moves, A or B fires and opens a menu item, Start pauses, and C goes back. High scores save to the cartridge.
 
 The four dedicated cursor keys move the ship. On the numeric keypad, 8 moves up, 2 down, 4 left, and 6 right. On the X16 the other movement aliases are 1 for up, grave for down, Left Ctrl for left, and 2 for right. Hold Fire for auto-fire. You start with one gun, get two side guns at wave 6, and add the center gun at wave 12. The outward gun cannot fire off the grid.
 
-- **Classic** sends butterfly trains and other moving enemies. **Conway Life, HighLife, Rule 30, and Rule 110** grow stationary enemy rows downward. They leave the bottom two rows open for approach. Rail guns and enemy shots can reach those rows.
+- **Classic** sends butterfly trains and other moving enemies.
+- **Conway Life and HighLife** start with a blinker and a glider across the playfield. Later waves add more patterns, including a replicator in HighLife. Shots remove individual cells and affect the next generation. Destroy as many cells as the opening formation contains or empty the board to advance. A white ship outline warns of a pending birth on your square.
+- **Rule 30 and Rule 110** grow stationary enemy rows downward. All four cellular modes keep rows 25 and 26 clear of growth. Rail guns and enemy shots can still reach those rows.
 - Orange drones detonate in a 3×3 area. Step back before shooting one. Five fresh green pods prepare a **Power Shot** that destroys armor and planted pods in one hit.
 - **Ammo** starts at **Unlimited**. **Slowdown** slows sustained fire. **Auto-reload** pauses at empty. **Ammo Packs** uses green pods and yellow reserve pickups to refill the full 40-volley magazine.
 - Under **X Shots**, **Shootable** lets rounds destroy the red pod shots and falling charges. **Unbreakable** increases the challenge.

@@ -12,7 +12,7 @@
 %import gfx
 %import dbg
 
-%overlay banks.GAME, game, video, screens, input, audio, music
+%overlay banks.GAME, game, lifeField, video, screens, input, audio, music
 %overlay banks.PAGES, pages, scores, storage
 %overlay banks.ASSETS, gfxdata, songdata, sfxdata
 

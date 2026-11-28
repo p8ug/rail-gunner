@@ -72,7 +72,7 @@ GTROM	= build/gametank/rail_gunner.gtr
 GTDEBUG	= build/gametank-debug/rail_gunner.gtr
 PROGS	= $(CX16PRG) $(GTROM)
 SRCS	= src/rail_gunner.p8
-COMMON	= $(SRCS) src/game.p8 src/scores.p8 src/controls.p8
+COMMON	= $(SRCS) src/game.p8 src/scores.p8 src/controls.p8 src/life_field.p8
 CX16SRCS = $(COMMON) $(wildcard src/cx16/*)
 GTSRCS	= $(COMMON) $(wildcard src/gametank/*.*)
 

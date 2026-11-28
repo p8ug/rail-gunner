@@ -72,6 +72,7 @@ video {
     ]
 
     sub init() {
+        clearStagedTiles()
         ubyte i
         ubyte unusedX, unusedY
         oldMode, unusedX, unusedY = cx16.get_screen_mode()
@@ -351,19 +352,52 @@ video {
     ubyte writePage = $80
     ubyte bufferTile, bufferShade
     %asm {{
+        ; This standalone game owns the first 2400 bytes of RAM bank 1.
+        ; Keep the compiler's unbanked BSS below the I/O window at $9f00.
+        .cerror prog8_program_end > $9f00, "X16 program and BSS overlap the I/O window"
+        stageBank    = 1
+        stagedTiles  = $a000
+        stagedShades = stagedTiles + 1200
         .section BSS
-        stagedTiles  .fill 1200
-        stagedShades .fill 1200
         rowFirst     .fill 30
         rowEnd       .fill 30
         .send BSS
     }}
+
+    asmsub clearStagedTiles() clobbers(A, X) {
+        %asm {{
+            lda $00
+            pha
+            lda #stageBank
+            sta $00
+            ldx #0
+        _page
+            stz stagedTiles,x
+            stz stagedTiles+$100,x
+            stz stagedTiles+$200,x
+            stz stagedTiles+$300,x
+            inx
+            bne _page
+        _tail
+            stz stagedTiles+$400,x
+            inx
+            cpx #176
+            bne _tail
+            pla
+            sta $00
+            rts
+        }}
+    }
 
     asmsub stageCell(ubyte x @A, ubyte y @Y) clobbers(A) {
         %asm {{
             phx
             phy
             tax
+            lda $00
+            pha
+            lda #stageBank
+            sta $00
             lda $02
             pha
             lda $03
@@ -409,6 +443,8 @@ video {
             sta $03
             pla
             sta $02
+            pla
+            sta $00
             ply
             plx
             rts
@@ -438,6 +474,10 @@ video {
         %asm {{
             sta _clear
             stz p8v_buffering
+            lda $00
+            pha
+            lda #stageBank
+            sta $00
             lda $02
             pha
             lda $03
@@ -498,6 +538,8 @@ video {
             sta $03
             pla
             sta $02
+            pla
+            sta $00
             rts
         _clear: .byte 0
             ; !notreached!

@@ -1,4 +1,4 @@
-# Build Rail Gunner 1.0
+# Build Rail Gunner
 
 Extract the entire ZIP. The build uses the included p8p8 0.6.0 compiler, standard library, and 64tass 1.60.3243 assembler. The normal build works offline and needs only the host OS and its standard runtime.
 
@@ -9,11 +9,11 @@ Extract the entire ZIP. The build uses the included p8p8 0.6.0 compiler, standar
 
 Both scripts write **`build/RAILGUN.PRG`**, the Commander X16 version. `src/rail_gunner.p8` is the main Prog8 source file; the scripts add `src/cx16` to the compiler's source directories. See [README.md](README.md) for loading the PRG on the X16 and running it in an emulator.
 
-The archive includes the released binary as `RAILGUN-1.0-REFERENCE.PRG`, with SHA-256 `df48d71bd8f935235105e186d6bd79f238af306d84e9017bed78bf9ce92f6a3e`. The 1.0 sources (commit `e661603`) build it byte for byte. Since the sources were split for the GameTank port the X16 build is the same game in a different arrangement of code, 33,597 bytes where the release is 33,382, so `cmp` against the reference no longer matches.
+The archive includes the released binary as `RAILGUN-1.0-REFERENCE.PRG`, with SHA-256 `df48d71bd8f935235105e186d6bd79f238af306d84e9017bed78bf9ce92f6a3e`. The 1.0 sources (commit `e661603`) build it byte for byte. The reference is the historical 1.0 release. The current game builds for both platforms.
 
 ## GameTank
 
-`make` builds both versions with the `p8c` on the path: `build/cx16/rail_gunner.prg` and `build/gametank/rail_gunner.gtr`, the image of the 2 MB cartridge. This needs a p8p8 that has the `gametank` target (0.6.1-dev was used). `make run` starts the image in GameTankEmulator.
+`make` builds both versions with the `p8c` on the path: `build/cx16/rail_gunner.prg` and `build/gametank/rail_gunner.gtr`, the image of the 2 MB cartridge. Install [upstream p8p8 0.7.0](https://github.com/gillham/p8p8/releases/tag/v0.7.0) and put its `bin` directory and 64tass on the path. `make run` starts the image in [GameTankEmulator](https://github.com/clydeshaffer/GameTankEmulator). Draft and stable releases include both GameTank images as separate downloads and in the runtime ZIP.
 
 The p8p8 has to be one whose GameTank startup code makes the pins outputs that change the cartridge's bank (`startup.asm` sets `VIA1DDRA`; in p8p8 since 27 November 2026). With an older one the image runs in GameTankEmulator and stops on a black screen after the logo on a console; `make test` fails with it too, on every line.
 

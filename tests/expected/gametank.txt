@@ -17,7 +17,7 @@ rule 110, wave 20: plays yes, scores yes, at least 90% of full speed yes
 START pauses and resumes: yes
 C returns to the title page: yes
 the game ends: yes
-results page: 383e2327
+results page: f7a084d2
 score in the table: yes
 saved: yes
 score still there after a restart: yes

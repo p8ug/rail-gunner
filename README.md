@@ -1,8 +1,8 @@
 # Rail Gunner 1.0
 
-[Download Rail Gunner 1.0](https://github.com/p8ug/rail-gunner/releases/tag/v1.0.0) · [Player and developer wiki](https://github.com/p8ug/rail-gunner/wiki) · [Contributing](CONTRIBUTOR.md)
+[Downloads](https://github.com/p8ug/rail-gunner/releases) · [Player and developer wiki](https://github.com/p8ug/rail-gunner/wiki) · [Contributing](CONTRIBUTOR.md)
 
-Rail Gunner is an original grid shooter for the Commander X16 and the GameTank, written in [Prog8](https://prog8.readthedocs.io). Both versions are built from the same game code and play the same; [what differs on the GameTank](#on-the-gametank) is listed below. Version 1.0 is the Commander X16 release; the GameTank version is new in this source tree and has no release yet.
+Rail Gunner is an original grid shooter for the Commander X16 and the GameTank, written in [Prog8](https://prog8.readthedocs.io). Both versions are built from the same game code and play the same; [what differs on the GameTank](#on-the-gametank) is listed below. Starting with 1.1, releases include both platforms.
 
 Your one-cell ship faces up and starts with a single gun in the center. At wave 6, two guns fire on either side of the ship. At wave 12, the center gun joins them. At either wall, the outside lane drops away. Each round hits at most one target.
 
@@ -24,16 +24,18 @@ The title opens on Play with Classic and wave 1 selected. Up and Down select a m
 | Mode | Formations |
 |---|---|
 | Classic | Independent, single-file butterfly trains, patrols, and armored drones. |
-| Conway Life | A finite 16 × 8 B3/S23 board generates drone formations. Cells are born with three neighbors and survive with two or three. |
+| Conway Life | A visible 38 × 21 B3/S23 board starts with blinkers and gliders. Cells are born with three neighbors and survive with two or three. |
 | HighLife | Uses B36/S23. Births also happen with six neighbors. |
 | Rule 30 | An elementary cellular automaton. Each new line depends on the prior line's left, center, and right cell at each column. |
 | Rule 110 | Uses the same three-cell neighborhood with a different set of outcomes, producing different attack rows. |
 
-Each cellular formation starts on the top playable row. The next generation appears one row below it. A drone stays in its birth cell until destroyed. Rule 30 and Rule 110 evolve one 16-cell row at a time. Conway Life and HighLife evolve a 16 × 8 board and use its occupied columns for the next playable row. Life and HighLife start from two mirrored R-pentominoes. Rules 30 and 110 start from an uneven five-cell pattern. Higher waves add seed cells. Up to 36 cellular drones can occupy the board, and their sprites hold steady as new rows appear. Destroying a drone on the current growth row removes its source column from the next calculation. Reducing that row to one live column can accelerate the next generation. If Life or HighLife runs out of live cells, yellow outlines mark a small new seed near the last surviving column. Yellow outlines also mark growth near the ship. A ship directly in an incoming cell gets a white outline around it. Cellular growth stops two playable rows above the bottom. Fly underneath the formation to line up an upward shot outside a volatile drone’s blast radius. Rail guns and other hazards can still reach that space. Clear the remaining drones to advance the wave or start another pass at the top.
+**Conway Life and HighLife** seed the playfield as far down as row 24, the third-lowest playable row. The first waves start with a blinker and a glider. Later waves add more patterns and HighLife adds a replicator. Cells evolve in place, and shooting one changes its neighbors' next generation. Each hit counts toward a target equal to the opening population. A wave also clears if the board empties on its own. The ship starts on the bottom row, and the bottom two rows stay free of cellular growth. A white outline on the ship warns of a birth on its square.
+
+**Rule 30 and Rule 110** evolve one 16-cell row at a time, growing downward from a five-cell seed. Earlier rows keep their drones until destroyed. Shooting a drone on the active row removes its source column from the next calculation. Growth stops at row 24 and can start a new pass from the top after the remaining drones are cleared.
 
 Classic starts with two ten-segment trains on waves 1 and 2, with a third from wave 3. They enter from alternate sides in the top four rows and move one square every four ticks through wave 5. From wave 6, more complete trains queue as waves advance, and movement accelerates in steps until wave 19. The three patrol and armored entries follow the opening trains. Cellular growth normally pauses for 14 ticks between rows on wave 1 and 8 ticks from wave 19, plus generation and spawn time. The game continues beyond wave 31 and holds the displayed wave at 65,535. The game reads existing Ion Break leaderboard files from the same directory.
 
-Orange drones are volatile. A hit clears the surrounding 3 × 3 area, including diagonals. It can set off other volatile drones and destroy a nearby ship. Ordinary drone kills leave collectible green pods.
+Orange drones in Classic, Rule 30, and Rule 110 are volatile. A hit clears the surrounding 3 × 3 area, including diagonals. It can set off other volatile drones and destroy a nearby ship. Ordinary drone kills leave collectible green pods.
 
 ## Rail guns
 
@@ -64,7 +66,7 @@ The rules, the 40 by 30 grid, the waves and the modes are the Commander X16's. W
 - The CPU has under half the time per frame. Play is at full speed through wave 12 and a few percent slower in the busiest scenes after that (measured at waves 20 and 30).
 - The soundtrack is the same tune arranged for four FM channels, a little slower (150 beats a minute for 160). A sound effect borrows a channel from the music while it plays.
 
-It has been played on a console (composite video, a gamepad in port 1) as well as in GameTankEmulator: the picture, the sound, the controls and the saved scores were checked there.
+The original GameTank port was played on a console (composite video, a gamepad in port 1) as well as in GameTankEmulator: the picture, the sound, the controls and the saved scores were checked there.
 
 ## Run
 
@@ -77,10 +79,10 @@ RUN
 
 ```sh
 x16emu -c02 -mhz 8 -ram 512 -joy1 -prg RAILGUN.PRG -run -scale 2
-GameTankEmulator build/gametank/rail_gunner.gtr
+GameTankEmulator rail_gunner.gtr
 ```
 
-The GameTank version is a 2 MB cartridge image (`.gtr`) for [GameTankEmulator](https://github.com/clydeshaffer/GameTankEmulator) or a flash cartridge. For a cartridge, give `gtld` the copy that the build writes beside it, `build/gametank/rail_gunner-flash.gtr`: it is the same with the unused banks left out, and takes half a minute to write, not many.
+The GameTank version is a 2 MB cartridge image (`.gtr`) for [GameTankEmulator](https://github.com/clydeshaffer/GameTankEmulator) or a flash cartridge. For a flash cartridge, use `rail_gunner-flash.gtr`. The unused banks are zeroed so `gtld` can skip them during flashing.
 
 ## Build and test
 

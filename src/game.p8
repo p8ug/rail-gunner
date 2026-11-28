@@ -10,6 +10,7 @@
 %import video_platform
 %import input_platform
 %import controls
+%import life_field
 %import audio_platform
 %import music_platform
 %import screens_platform
@@ -41,8 +42,6 @@ game {
     const ubyte AMMO_PACKS = 3
     const ubyte IMPACTS = 6
     const ubyte LIFE_W = 16
-    const ubyte LIFE_H = 8
-    const ubyte LIFE_CELLS = LIFE_W * LIFE_H
     const ubyte PULSES = 12
     const ubyte MAGAZINE = 40
     const ubyte POD_AMMO = 6
@@ -95,6 +94,7 @@ game {
     uword selectedWave = 1
     ubyte menuFocus, menuPage, waveRepeat, waveDirection
     uword idleFrames
+    bool @shared fieldMode
     bool demoMode
     ubyte ships, waveSeed
     long wavePoints
@@ -153,12 +153,11 @@ game {
     ubyte blastLeft, blastRight, blastTop, blastBottom
     ubyte mode
     ubyte cellularRow, cellularSeed
-    ubyte[LIFE_CELLS] lifeBoard
-    ubyte[LIFE_CELLS] lifeNext
-    ubyte[LIFE_CELLS] lifeSnapshot
+    ubyte[LIFE_W] lifeBoard
+    ubyte[LIFE_W] lifeNext
     ubyte[DRONES] lifeSource
     ubyte[LIFE_W] lifeColumns
-    ubyte lifeCursor, lifeEvolveCursor, lifeFront, lifeLastColumn, lifePreview
+    ubyte lifeCursor, lifeFront, lifeLastColumn, lifePreview
     ubyte[3] letters
     ubyte[30] rowTargets            ; not zero: a shot could hit something in this row
 
@@ -473,7 +472,12 @@ game {
         if wave > 20 {
             quota += ((wave - 20) / 20) * TRAIN_LENGTH
         }
-        if mode != 0 {
+        fieldMode = mode == 1 or mode == 2
+        if fieldMode {
+            py = YMAX
+            lifeField.reset(wave, waveSeed, mode == 2)
+            quota = lifeField.population
+        } else if mode != 0 {
             quota = (16 + tempoWave) * 2
             if wave > 20 {
                 quota += (wave - 20) / 2
@@ -513,6 +517,9 @@ game {
         screens.hudLabels()
         drawHud()
         drawAmmo()
+        if fieldMode {
+            lifeField.drawOpening()
+        }
         drawObjects(false)
         video.cell(0, leftRailY, video.GUN_RIGHT, 8)
         video.cell(bottomRailX, 27, video.GUN_UP, 8)
@@ -538,18 +545,48 @@ game {
             ; The VERA address bank and increment were set by video.setup.
             lda p8b_game.p8v_px
             ldy p8b_game.p8v_py
-            jsr p8b_video.p8s_background
-            #p8b_gamemacros.eraseSlots p8b_game.p8v_hp, p8b_game.p8v_ex, p8b_game.p8v_ey, p8b_game.p8v_droneLimit, p8b_video.p8s_background
-            #p8b_gamemacros.eraseSlots p8b_game.p8v_sx, p8b_game.p8v_sx, p8b_game.p8v_sy,  #p8b_game.p8c_PULSES, p8b_video.p8s_background
-            #p8b_gamemacros.eraseSlots p8b_game.p8v_bx, p8b_game.p8v_bx, p8b_game.p8v_by,  #p8b_game.p8c_BOLTS, p8b_video.p8s_background
-            #p8b_gamemacros.eraseSlots p8b_game.p8v_life, p8b_game.p8v_dx, p8b_game.p8v_dy,  #p8b_game.p8c_DROPS, p8b_video.p8s_background
+            jsr p8b_game.p8s_restoreCell
+            #p8b_gamemacros.eraseSlots p8b_game.p8v_hp, p8b_game.p8v_ex, p8b_game.p8v_ey, p8b_game.p8v_droneLimit, p8b_game.p8s_restoreCell
+            #p8b_gamemacros.eraseSlots p8b_game.p8v_sx, p8b_game.p8v_sx, p8b_game.p8v_sy,  #p8b_game.p8c_PULSES, p8b_game.p8s_restoreCell
+            #p8b_gamemacros.eraseSlots p8b_game.p8v_bx, p8b_game.p8v_bx, p8b_game.p8v_by,  #p8b_game.p8c_BOLTS, p8b_game.p8s_restoreCell
+            #p8b_gamemacros.eraseSlots p8b_game.p8v_life, p8b_game.p8v_dx, p8b_game.p8v_dy,  #p8b_game.p8c_DROPS, p8b_game.p8s_restoreCell
             rts
         }}
     }
 
+    ; Called by the object erase loops with X and Y live.
+    asmsub restoreCell(ubyte x @A, ubyte y @Y) clobbers(A) {
+        %asm {{
+            pha
+            lda p8v_fieldMode
+            beq _blank
+            pla
+            phx
+            phy
+            sta p8v_restoreX
+            sty p8v_restoreY
+            jsr p8s_restoreLifeCell
+            ply
+            plx
+            rts
+        _blank
+            pla
+            jmp p8b_video.p8s_background
+        }}
+    }
+
+    ubyte @shared restoreX, restoreY
+    sub restoreLifeCell() {
+        if lifeField.occupied(restoreX, restoreY) {
+            lifeField.paint(restoreX, restoreY)
+        } else {
+            video.background(restoreX, restoreY)
+        }
+    }
+
     sub drawObjects(bool advanceBlasts) {
         video.drawBlasts(advanceBlasts)
-        if refillX != 0 {
+        if refillX != 0 and (not fieldMode or not lifeField.occupied(refillX, refillY)) {
             video.cell(refillX, refillY, video.RESERVE_PACK, 7)
         }
         ubyte i
@@ -562,7 +599,7 @@ game {
             drawLifePreview(false)
         }
         for i in 0 to DROPS-1 {
-            if life[i] != 0 {
+            if life[i] != 0 and (not fieldMode or not lifeField.occupied(dx[i], dy[i])) {
                 ubyte tile = video.AMMO_PACK
                 ubyte podShade = 13
                 if i == markedPod and phase & 8 == 0 {
@@ -654,6 +691,9 @@ game {
                     shipTile = video.SHIP_WARNING
                 }
             }
+            if fieldMode and lifeField.incoming(px, py) {
+                shipTile = video.SHIP_WARNING
+            }
             video.cell(px, py, shipTile, 1)
         }
     }
@@ -669,7 +709,7 @@ game {
             tile = video.BURST
         }
         video.cell(sparkX[slot], sparkY[slot], tile, shade)
-        if sparkLife[slot] > 4 {
+        if not fieldMode and sparkLife[slot] > 4 {
             impactFragments(slot, false)
         }
     }
@@ -759,7 +799,7 @@ game {
         video.buffering = true
         eraseObjects()
         if refillX != 0 {
-            video.background(refillX, refillY)
+            restoreCell(refillX, refillY)
         }
         if lifePreview != 0 {
             drawLifePreview(true)
@@ -767,17 +807,17 @@ game {
         ubyte railSlot
         for railSlot in 0 to RAIL_PODS-1 {
             if railPodAge[railSlot] != 0 {
-                video.background(railPodX[railSlot], railPodY[railSlot])
+                restoreCell(railPodX[railSlot], railPodY[railSlot])
             }
         }
         if railShotActive {
-            video.background(railShotX, railShotY)
+            restoreCell(railShotX, railShotY)
         }
         ubyte spark
         for spark in 0 to IMPACTS-1 {
             if sparkLife[spark] != 0 {
-                video.background(sparkX[spark], sparkY[spark])
-                if sparkLife[spark] > 4 {
+                restoreCell(sparkX[spark], sparkY[spark])
+                if not fieldMode and sparkLife[spark] > 4 {
                     impactFragments(spark, true)
                 }
                 sparkLife[spark]--
@@ -1025,6 +1065,18 @@ game {
     sub hitCell(ubyte shotIndex) {
         ubyte x = sx[shotIndex]
         ubyte y = sy[shotIndex]
+        if fieldMode and lifeField.occupied(x, y) {
+            lifeField.remove(x, y)
+            sx[shotIndex] = 0
+            if quota != 0 {
+                quota--
+            }
+            award(0)
+            impact(x, y)
+            audio.hit()
+            dropPod(x, y)
+            return
+        }
         if rowTargets[y] == 0 {
             return
         }
@@ -1261,17 +1313,7 @@ game {
             impact(ex[i], ey[i])
         }
         wreckSound = true
-        uword reward = ((kind[i] as uword) + 2) * 10 * (combo as uword)
-        if points <= 999999999 - reward {
-            points += reward
-        } else {
-            points = 999999999
-        }
-        if combo < 9 {
-            combo++
-        }
-        comboWait = 85
-        hudDirty = true
+        award(kind[i])
         if volatileDrone[i] {
             blastPending[i] = true
         } else {
@@ -1279,10 +1321,6 @@ game {
         }
         if lifeSource[i] != $ff {
             ubyte source = lifeSource[i]
-            if mode < 3 {
-                ; A partly calculated generation must use the new neighbor counts.
-                lifeEvolveCursor = 0
-            }
             lifeFront--
             lifeLastColumn = source
             if lifeFront == 1 {
@@ -1297,19 +1335,26 @@ game {
             if lifeFront <= 1 and lifeCursor == LIFE_W {
                 spawnWait = 0
             }
-            ubyte limit = LIFE_W
-            if mode < 3 {
-                limit = LIFE_CELLS
-            }
-            while source < limit {
-                lifeBoard[source] = 0
-                source += LIFE_W
-            }
+            lifeBoard[source] = 0
             lifeSource[i] = $ff
         }
         if kind[i] == TRAIN {
             breakTrain(i)
         }
+    }
+
+    sub award(ubyte role) {
+        uword reward = ((role as uword) + 2) * 10 * (combo as uword)
+        if points <= 999999999 - reward {
+            points += reward
+        } else {
+            points = 999999999
+        }
+        if combo < 9 {
+            combo++
+        }
+        comboWait = 85
+        hudDirty = true
     }
 
     sub markDrone(ubyte slot) {
@@ -1512,6 +1557,9 @@ game {
     }
 
     sub reserveCell(ubyte x, ubyte y) -> bool {
+        if fieldMode and lifeField.occupied(x, y) {
+            return false
+        }
         for i in 0 to droneLimit - 1 {
             if hp[i] != 0 and ex[i] == x and ey[i] == y {
                 return false
@@ -1819,12 +1867,25 @@ game {
 
     sub fleet() {
         ubyte i
-        if quota == 0 and dronesLive == 0 {
+        bool cleared = quota == 0 and dronesLive == 0
+        if fieldMode {
+            cleared = quota == 0 or lifeField.population == 0
+        }
+        if cleared {
             clearWait++
             if clearWait == 45 {
                 nextWave()
                 return
             }
+        }
+        if fieldMode {
+            if not cleared {
+                lifeField.tick()
+            }
+            if lifeField.occupied(px, py) {
+                loseShip()
+            }
+            return
         }
         for i in 0 to droneLimit-1 {
             if hp[i] != 0 {
@@ -1858,43 +1919,18 @@ game {
 
     sub seedLife() {
         ubyte cell
-        for cell in 0 to LIFE_CELLS-1 {
+        for cell in 0 to LIFE_W-1 {
             lifeBoard[cell] = 0
         }
-
-        if mode >= 3 {
-            ; Start with an uneven cluster and leave both edges open.
-            ubyte anchor = 2 + (nextCellSeed() & 3)
-            lifeBoard[anchor] = 1
-            lifeBoard[anchor + 1] = 1
-            lifeBoard[anchor + 4] = 1
-            lifeBoard[anchor + 6] = 1
-            lifeBoard[anchor + 7] = 1
-            repeat difficulty {
-                lifeBoard[nextCellSeed() & 15] = 1
-            }
-        } else {
-            ; Two mirrored R-pentominoes interact as the board evolves.
-            ubyte lifeAnchor = LIFE_W + 1 + (nextCellSeed() & 1)
-            seedPentomino(lifeAnchor, true)
-            seedPentomino(lifeAnchor + 7 + (nextCellSeed() & 1), false)
-            repeat difficulty {
-                lifeBoard[(nextCellSeed() & 63) + LIFE_W] = 1
-            }
-        }
-        lifeEvolveCursor = 0
-    }
-
-    sub seedPentomino(ubyte anchor, bool facingRight) {
+        ; Start with an uneven cluster and leave both edges open.
+        ubyte anchor = 2 + (nextCellSeed() & 3)
+        lifeBoard[anchor] = 1
         lifeBoard[anchor + 1] = 1
-        lifeBoard[anchor + LIFE_W + 1] = 1
-        lifeBoard[anchor + LIFE_W * 2 + 1] = 1
-        if facingRight {
-            lifeBoard[anchor + 2] = 1
-            lifeBoard[anchor + LIFE_W] = 1
-        } else {
-            lifeBoard[anchor] = 1
-            lifeBoard[anchor + LIFE_W + 2] = 1
+        lifeBoard[anchor + 4] = 1
+        lifeBoard[anchor + 6] = 1
+        lifeBoard[anchor + 7] = 1
+        repeat difficulty {
+            lifeBoard[nextCellSeed() & 15] = 1
         }
     }
 
@@ -1909,18 +1945,9 @@ game {
 
     sub projectLifeRow() {
         ; The physical rows are a fixed record of successive generations.
-        ; Life needs its separate 2D board, whose occupied columns form each row.
         ubyte column
         for column in 0 to LIFE_W-1 {
             lifeColumns[column] = lifeBoard[column]
-        }
-        if mode < 3 {
-            ubyte cell
-            for cell in LIFE_W to LIFE_CELLS-1 {
-                if lifeBoard[cell] != 0 {
-                    lifeColumns[cell % LIFE_W] = 1
-                }
-            }
         }
         lifeFront = 0
         for column in 0 to LIFE_W-1 {
@@ -1933,46 +1960,6 @@ game {
             lifeSource[column] = $ff
         }
         lifeCursor = 0
-    }
-
-    sub evolveLife() {
-        ubyte cell, x, y, nx, ny, neighbours
-        if lifeEvolveCursor == 0 {
-            for cell in 0 to LIFE_CELLS-1 {
-                lifeSnapshot[cell] = lifeBoard[cell]
-            }
-        }
-        ubyte stopCell = lifeEvolveCursor + LIFE_W - 1
-        for cell in lifeEvolveCursor to stopCell {
-            x = cell % LIFE_W
-            y = cell / LIFE_W
-            neighbours = 0
-            for ny in 0 to 2 {
-                for nx in 0 to 2 {
-                    ubyte column = x + nx
-                    ubyte row = y + ny
-                    if column != 0 and column <= LIFE_W and row != 0 and row <= LIFE_H {
-                        if nx != 1 or ny != 1 {
-                            neighbours += lifeSnapshot[(row - 1) * LIFE_W + column - 1]
-                        }
-                    }
-                }
-            }
-            lifeNext[cell] = 0
-            if neighbours == 3 or (neighbours == 2 and lifeSnapshot[cell] != 0) {
-                lifeNext[cell] = 1
-            } else if mode == 2 and neighbours == 6 and lifeSnapshot[cell] == 0 {
-                lifeNext[cell] = 1
-            }
-        }
-        lifeEvolveCursor += LIFE_W
-        if lifeEvolveCursor < LIFE_CELLS {
-            return
-        }
-        lifeEvolveCursor = 0
-        for cell in 0 to LIFE_CELLS-1 {
-            lifeBoard[cell] = lifeNext[cell]
-        }
     }
 
     sub evolveElementary() {
@@ -1994,19 +1981,6 @@ game {
         for column in 0 to LIFE_W-1 {
             lifeBoard[column] = lifeNext[column]
         }
-    }
-
-    sub seedLifeNear(ubyte column) {
-        ; A three-cell oscillator gives visible neighbors on this row and
-        ; a narrower next generation. Keep it within finite board edges.
-        if column == 0 {
-            column = 1
-        } else if column == LIFE_W-1 {
-            column--
-        }
-        lifeBoard[LIFE_W * 3 + column - 1] = 1
-        lifeBoard[LIFE_W * 3 + column] = 1
-        lifeBoard[LIFE_W * 3 + column + 1] = 1
     }
 
     sub drawLifePreview(bool clear) {
@@ -2038,23 +2012,11 @@ game {
                 }
                 return
             }
-            if mode >= 3 {
-                evolveElementary()
-            } else {
-                evolveLife()
-                if lifeEvolveCursor != 0 {
-                    return
-                }
-            }
+            evolveElementary()
             cellularRow++
-            ubyte source = lifeLastColumn
             projectLifeRow()
             if lifeFront == 0 {
-                if mode < 3 {
-                    seedLifeNear(source)
-                } else {
-                    seedLife()
-                }
+                seedLife()
                 projectLifeRow()
                 lifePreview = 2
             }
