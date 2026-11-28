@@ -47,13 +47,13 @@ The red X shots launched by transformed pods and falling charges from rail pods 
 
 | Action | X16 keyboard | X16 SNES pad | GameTank gamepad |
 |---|---|---|---|
-| Move | Arrows, or 1 up, grave down, Left Ctrl left, 2 right | D-pad | D-pad |
+| Move | Cursor keys or keypad 8 / 2 / 4 / 6 | D-pad | D-pad |
 | Fire or activate the selected title choice | Space | B | A or B |
 | Pause or resume during play | Enter | Start | Start |
 | Go back, or return to title from play | Esc | Select | C |
 | Exit from the main menu | Esc | Select | (a console has nowhere to exit to) |
 
-The grave key is immediately left of 1 on US keyboards. On the GameTank the gamepad goes in port 1. After 12 seconds with Play focused and idle, the Classic attract demo plays. Any supported input returns to the title with the current mode and starting wave intact.
+The X16 also accepts 1 for up, grave for down, Left Ctrl for left, and 2 for right. The grave key is immediately left of 1 on US keyboards. On the GameTank the gamepad goes in port 1. After 12 seconds with Play focused and idle, the Classic attract demo plays. Any supported input returns to the title with the current mode and starting wave intact.
 
 ## On the GameTank
 

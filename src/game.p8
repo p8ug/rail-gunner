@@ -9,6 +9,7 @@
 %import syslib
 %import video_platform
 %import input_platform
+%import controls
 %import audio_platform
 %import music_platform
 %import screens_platform
@@ -24,9 +25,7 @@ game {
     const ubyte DOWN = 1
     const ubyte LEFT = 2
     const ubyte RIGHT = 3
-    const ubyte FIRE = 16
-    const ubyte START = 32
-    const ubyte QUIT = input.QUIT | input.SELECT
+    const ubyte QUIT = controls.QUIT | controls.SELECT
     const ubyte DRONES = 36
     const ubyte CLASSIC_SPAWN_LIMIT = DRONES - 2
     const ubyte PLAY_MENU = 0
@@ -197,14 +196,14 @@ game {
                 idleFrames = 0
             }
             if menuPage != PLAY_MENU {
-                if edge & (FIRE | START) != 0 {
+                if edge & (controls.FIRE | controls.START) != 0 {
                     menuPage = PLAY_MENU
                     screens.title()
                 }
                 continue
             }
             editTitle()
-            if edge & (FIRE | START) != 0 {
+            if edge & (controls.FIRE | controls.START) != 0 {
                 if menuFocus == PLAY_MENU {
                     if railSeed == 0 {
                         railSeed = $a7
@@ -242,26 +241,26 @@ game {
     }
 
     sub editTitle() {
-        if edge & input.UP != 0 and menuFocus > PLAY_MENU {
+        if edge & controls.UP != 0 and menuFocus > PLAY_MENU {
             menuFocus--
             audio.menu()
             screens.titleValues()
-        } else if edge & input.DOWN != 0 and menuFocus < HELP_MENU {
+        } else if edge & controls.DOWN != 0 and menuFocus < HELP_MENU {
             menuFocus++
             audio.menu()
             screens.titleValues()
         }
 
-        ubyte direction = held & (input.LEFT | input.RIGHT)
+        ubyte direction = held & controls.HORIZONTAL
         if menuFocus == MODE_MENU {
-            if direction == input.RIGHT and edge & input.RIGHT != 0 {
+            if direction == controls.RIGHT and edge & controls.RIGHT != 0 {
                 mode++
                 if mode == 5 {
                     mode = 0
                 }
                 audio.menu()
                 screens.titleValues()
-            } else if direction == input.LEFT and edge & input.LEFT != 0 {
+            } else if direction == controls.LEFT and edge & controls.LEFT != 0 {
                 if mode == 0 {
                     mode = 5
                 }
@@ -271,14 +270,14 @@ game {
             }
         }
         if menuFocus == AMMO_MENU {
-            if direction == input.RIGHT and edge & input.RIGHT != 0 {
+            if direction == controls.RIGHT and edge & controls.RIGHT != 0 {
                 ammoMode++
                 if ammoMode > AMMO_PACKS {
                     ammoMode = AMMO_UNLIMITED
                 }
                 audio.menu()
                 screens.titleValues()
-            } else if direction == input.LEFT and edge & input.LEFT != 0 {
+            } else if direction == controls.LEFT and edge & controls.LEFT != 0 {
                 if ammoMode == AMMO_UNLIMITED {
                     ammoMode = AMMO_PACKS
                 } else {
@@ -288,12 +287,12 @@ game {
                 screens.titleValues()
             }
         }
-        if menuFocus == X_SHOTS_MENU and (direction == input.LEFT or direction == input.RIGHT) and edge & direction != 0 {
+        if menuFocus == X_SHOTS_MENU and (direction == controls.LEFT or direction == controls.RIGHT) and edge & direction != 0 {
             shootableX = not shootableX
             audio.menu()
             screens.titleValues()
         }
-        if menuFocus != WAVE_MENU or (direction != input.LEFT and direction != input.RIGHT) {
+        if menuFocus != WAVE_MENU or (direction != controls.LEFT and direction != controls.RIGHT) {
             waveDirection = 0
             return
         }
@@ -318,7 +317,7 @@ game {
             }
         }
         uword oldWave = selectedWave
-        if direction == input.RIGHT {
+        if direction == controls.RIGHT {
             if selectedWave > 65535 - step {
                 selectedWave = 65535
             } else {
@@ -358,12 +357,12 @@ game {
             if held != 0 or shipLost or waveIntro {
                 break
             }
-            held = FIRE
+            held = controls.FIRE
             if (elapsed & 127) >= 88 {
                 if elapsed & 128 == 0 {
-                    held |= input.RIGHT
+                    held |= controls.RIGHT
                 } else {
-                    held |= input.LEFT
+                    held |= controls.LEFT
                 }
             }
             gameTick()
@@ -731,7 +730,7 @@ game {
             if edge & QUIT != 0 {
                 return
             }
-            if edge & START != 0 {
+            if edge & controls.START != 0 {
                 pause()
                 if edge & QUIT != 0 {
                     return
@@ -856,7 +855,7 @@ game {
         screens.paused()
         repeat {
             frame()
-            if edge & (FIRE | START | QUIT) != 0 {
+            if edge & (controls.FIRE | controls.START | QUIT) != 0 {
                 break
             }
         }
@@ -885,25 +884,25 @@ game {
             ammoDirty = true
             audio.pickup()
         }
-        if ammoMode == AMMO_SLOWDOWN and held & FIRE == 0 and phase & 7 == 0 and ammo < MAGAZINE {
+        if ammoMode == AMMO_SLOWDOWN and held & controls.FIRE == 0 and phase & 7 == 0 and ammo < MAGAZINE {
             ammo++
             ammoDirty = true
         }
-        if held & FIRE != 0 and fireWait == 0 and (ammo != 0 or ammoMode < AMMO_RELOAD) {
+        if held & controls.FIRE != 0 and fireWait == 0 and (ammo != 0 or ammoMode < AMMO_RELOAD) {
             firePulse()
         }
     }
 
     sub moveShip() {
-        if held & $0f == 0 {
+        if held & controls.DIRECTIONS == 0 {
             return
         }
-        ubyte vx = held & $0c
-        ubyte vy = held & $03
-        if (vy == 1 and py == YMIN) or (vy == 2 and py == YMAX) or vy == 3 {
+        ubyte vx = held & controls.HORIZONTAL
+        ubyte vy = held & controls.VERTICAL
+        if (vy == controls.UP and py == YMIN) or (vy == controls.DOWN and py == YMAX) or vy == controls.VERTICAL {
             vy = 0
         }
-        if (vx == 4 and px == XMIN) or (vx == 8 and px == XMAX) or vx == 12 {
+        if (vx == controls.LEFT and px == XMIN) or (vx == controls.RIGHT and px == XMAX) or vx == controls.HORIZONTAL {
             vx = 0
         }
         ; Diagonals alternate horizontal and vertical steps, never sharing a tick.
@@ -915,13 +914,13 @@ game {
             }
             moveAxis ^= 1
         }
-        if vy == 1 {
+        if vy == controls.UP {
             py--
-        } else if vy == 2 {
+        } else if vy == controls.DOWN {
             py++
-        } else if vx == 4 {
+        } else if vx == controls.LEFT {
             px--
-        } else if vx == 8 {
+        } else if vx == controls.RIGHT {
             px++
         }
         moveWait = 2
@@ -2364,7 +2363,7 @@ game {
         screens.continuePrompt()
         repeat {
             frame()
-            if edge & (FIRE | START | QUIT) != 0 {
+            if edge & (controls.FIRE | controls.START | QUIT) != 0 {
                 return
             }
         }
@@ -2384,7 +2383,7 @@ game {
             if edge & QUIT != 0 {
                 return
             }
-            if edge & (FIRE | START) != 0 {
+            if edge & (controls.FIRE | controls.START) != 0 {
                 scores.submit(points, letters[0], letters[1], letters[2])
                 if not scores.last_save_ok {
                     screens.saveFailed()
@@ -2392,19 +2391,19 @@ game {
                 }
                 return
             }
-            if edge & 4 != 0 and slot != 0 {
+            if edge & controls.LEFT != 0 and slot != 0 {
                 slot--
             }
-            if edge & 8 != 0 and slot < 2 {
+            if edge & controls.RIGHT != 0 and slot < 2 {
                 slot++
             }
-            if held & 3 == 0 {
+            if held & controls.VERTICAL == 0 {
                 navWait = 0
             } else if navWait != 0 {
                 navWait--
             } else {
                 navWait = 7
-                if held & 1 != 0 {
+                if held & controls.UP != 0 {
                     letters[slot]++
                     if letters[slot] > 90 {
                         letters[slot] = 65

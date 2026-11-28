@@ -11,10 +11,13 @@ The game is built for the Commander X16 and for the GameTank from one set of sou
 | `scores.p8` | Local score validation and the two-slot table |
 | `*/video_platform.p8` | The grid of cells and showing a frame. X16: tile art, VERA setup, two tile maps. GameTank: a map of 3 by 4 pixel cells, drawn by the blitter into two framebuffers |
 | `*/screens_platform.p8` | Every page of text and the layout of the HUD (on the GameTank with `pages.p8`) |
+| `controls.p8` | Shared action bits for movement, fire, start, quit, and select |
 | `*/input_platform.p8` | X16: keyboard and SNES pads. GameTank: the gamepad in port 1 |
 | `*/audio_platform.p8`, `*/music_platform.p8` | X16: PSG effects and YM2151 playback. GameTank: the SDK's FM player, with `sfx_data.p8` and `song.bin` |
 | `*/storage_platform.p8` | Where the scores are kept. X16: two files. GameTank: the two save sectors of the cartridge's flash |
 | `*/target_platform.p8` | Start-up, and on the GameTank which code is in which bank of the cartridge |
+
+For a new port, implement `input.init()`, `input.poll()`, and `input.shutdown()` in its `input_platform.p8` and set `input.CAN_EXIT` for its title screen. Map hardware keys and buttons to the action bits in `src/controls.p8`. Poll once per frame and return every active action together so players can move while holding Fire. The game derives menu presses from changes in that byte.
 
 On the GameTank the program is a cartridge of 16 KB banks: `-meminfo` (which `make` passes) prints how full the fixed bank and each bank are, and the fixed bank and the 6 KB of RAM are the tight ones. A frame there is about 59,600 cycles, under half of the X16's.
 

@@ -3,17 +3,11 @@
 %import gametank
 %import gametank_input
 
+%import controls
+
 input {
     %option overlay_data
 
-    const ubyte UP = 1
-    const ubyte DOWN = 2
-    const ubyte LEFT = 4
-    const ubyte RIGHT = 8
-    const ubyte FIRE = 16
-    const ubyte START = 32
-    const ubyte QUIT = 64
-    const ubyte SELECT = 128
     ; A console has nowhere to exit to: QUIT on the title page does nothing.
     const bool CAN_EXIT = false
 
@@ -33,25 +27,25 @@ input {
         uword pads = gametank.player1_buttons
         ubyte state = 0
         if pads & gametank.INPUT_MASK_UP != 0 {
-            state |= UP
+            state |= controls.UP
         }
         if pads & gametank.INPUT_MASK_DOWN != 0 {
-            state |= DOWN
+            state |= controls.DOWN
         }
         if pads & gametank.INPUT_MASK_LEFT != 0 {
-            state |= LEFT
+            state |= controls.LEFT
         }
         if pads & gametank.INPUT_MASK_RIGHT != 0 {
-            state |= RIGHT
+            state |= controls.RIGHT
         }
         if pads & (gametank.INPUT_MASK_A | gametank.INPUT_MASK_B) != 0 {
-            state |= FIRE
+            state |= controls.FIRE
         }
         if pads & gametank.INPUT_MASK_START != 0 {
-            state |= START
+            state |= controls.START
         }
         if pads & gametank.INPUT_MASK_C != 0 {
-            state |= SELECT
+            state |= controls.SELECT
         }
         return state
     }
