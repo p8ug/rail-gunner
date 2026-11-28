@@ -1,6 +1,6 @@
 # Player guide
 
-Download `RAILGUN.PRG` from the [releases page](https://github.com/p8ug/rail-gunner/releases). The Life playfields and GameTank downloads below start with Rail Gunner 1.1. On the Commander X16, put it on writable storage so the local leaderboard can save.
+Download [RAILGUN.PRG for Commander X16](https://github.com/p8ug/rail-gunner/releases/download/v1.1.0/RAILGUN.PRG). On the Commander X16, put it on writable storage so the local leaderboard can save.
 
 ```basic
 LOAD"RAILGUN.PRG",8,1
@@ -20,7 +20,7 @@ x16emu -c02 -mhz 8 -ram 512 -joy1 -prg RAILGUN.PRG -run -scale 2
 | Pause or resume | Enter | Start |
 | Return, or quit from the title screen | Esc | Select |
 
-For GameTank, download `rail_gunner.gtr` from the [releases page](https://github.com/p8ug/rail-gunner/releases) and open it in [GameTankEmulator](https://github.com/clydeshaffer/GameTankEmulator). On original hardware use `rail_gunner-flash.gtr` with the GameTank loader (`gtld`) and plug a gamepad into port 1. The D-pad moves, A or B fires and opens a menu item, Start pauses, and C goes back. High scores save to the cartridge.
+For GameTank, download [rail_gunner.gtr](https://github.com/p8ug/rail-gunner/releases/download/v1.1.0/rail_gunner.gtr) and open it in [GameTankEmulator](https://github.com/clydeshaffer/GameTankEmulator). On original hardware use [rail_gunner-flash.gtr](https://github.com/p8ug/rail-gunner/releases/download/v1.1.0/rail_gunner-flash.gtr) with the GameTank loader (`gtld`) and plug a gamepad into port 1. The D-pad moves, A or B fires and opens a menu item, Start pauses, and C goes back. High scores save to the cartridge.
 
 The four dedicated cursor keys move the ship. On the numeric keypad, 8 moves up, 2 down, 4 left, and 6 right. On the X16 the other movement aliases are 1 for up, grave for down, Left Ctrl for left, and 2 for right. Hold Fire for auto-fire. You start with one gun, get two side guns at wave 6, and add the center gun at wave 12. The outward gun cannot fire off the grid.
 

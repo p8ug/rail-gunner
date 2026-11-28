@@ -5,4 +5,4 @@ Rail Gunner is a grid shooter for the Commander X16 and the GameTank. Thread thr
 - [Player Guide](https://github.com/p8ug/rail-gunner/wiki/Player-Guide) covers setup, controls, weapons, and hazards.
 - [Developer Guide](https://github.com/p8ug/rail-gunner/wiki/Developer-Guide) covers offline builds, the code layout, and testing.
 - [What Prog8 Made Easier](https://github.com/p8ug/rail-gunner/wiki/What-Prog8-Made-Easier) describes where the language saved work and where the game uses assembly.
-- [Game downloads for Commander X16 and GameTank](https://github.com/p8ug/rail-gunner/releases) and [bug reports](https://github.com/p8ug/rail-gunner/issues) are in the source repository.
+- [Rail Gunner 1.1.0 for Commander X16 and GameTank](https://github.com/p8ug/rail-gunner/releases/tag/v1.1.0) and [bug reports](https://github.com/p8ug/rail-gunner/issues) are in the source repository.

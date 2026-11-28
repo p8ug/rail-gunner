@@ -26,12 +26,11 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
 - This project is Rail Gunner, a game written in the Prog8 programming
   language for two machines: the Commander X16 (`-target cx16`) and the
   GameTank (`-target gametank`).  `README.md` describes the game.
-- It is built with the p8p8 compiler, which is in the shell's path as the
-  command `p8c`.  If it is not found, ask how to run the compiler.  The
-  GameTank version needs p8p8's `gametank` target and its overlays
-  (`tools/linux/p8p8/docs/OVERLAYS.md`); `prog8c` cannot build it.
-  `prog8c -libsearch` and the reference files are still the way to look
-  things up.
+- Use upstream p8p8 0.7.0 (`p8c`) and 64tass for the two-target build
+  and releases. The bundled p8p8 0.6.0 in `build.sh` and `build.cmd`
+  supports the offline X16 build. GameTank uses p8p8's `gametank` target and
+  overlays. Use `prog8c -libsearch` and the reference files to look up the
+  Prog8 standard library.
 - This project uses `make` with instructions written in the `Makefile`.
   - After changing source code run `make check` to syntax check both
     versions.
@@ -56,7 +55,9 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
 
 - Source code goes in `src/`; the toplevel source file is
   `src/rail_gunner.p8`.  The game is `src/game.p8`, the same for both
-  machines; `src/scores.p8` is the high score table.
+  machines. `src/life_field.p8` is the shared Conway Life and HighLife
+  simulation, `src/controls.p8` defines the shared input actions, and
+  `src/scores.p8` is the high score table.
 - Target specific (non-portable) code goes in the target's directory,
   `src/cx16/` or `src/gametank/`, in a file named after the module with
   `_platform.p8` appended, e.g. `src/cx16/input_platform.p8` imported with
@@ -79,8 +80,10 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
 
 ## Things to keep working
 
-Cellular growth stops at row 24.  Rows 25-26 allow an upward shot from
-outside a volatile cell's blast.  The one-, two-, and three-gun layouts
+All cellular growth stops at row 24. Conway Life and HighLife start
+with visible patterns across rows 4–24 and the ship on row 26. Rule 30
+and Rule 110 start at the top and grow downward. Rows 25–26 allow an upward
+shot from outside a volatile drone's blast.  The one-, two-, and three-gun layouts
 are reached on waves 1, 6, and 12: test weapon and movement edits at those
 and at both walls.  A full refill in Ammo Packs is 40 volleys.  X Shots is
 Shootable by default.  The X16 version keeps the score file names of Ion
@@ -128,6 +131,7 @@ already cover.
 | `modules.md`         |partial|Prog8 standard library modules|
 | `versions.md`         |partial|Prog8 compiler versions and their features|
 | `gametank_sdk.md`     |complete|GameTank game development: the SDK routines of the `gametank` target, with examples|
+| `life_and_releases.md` |current|Life simulation and rendering constraints, two-platform validation, and release packaging|
 
 Only look in `.context/versions.md` if there is a possible compiler bug.
 
