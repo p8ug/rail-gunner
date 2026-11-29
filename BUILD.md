@@ -61,7 +61,7 @@ python3 tools/nes/drones.py                    # the grid against the game's dro
 python3 tools/nes/hear.py                      # the notes played against the MIDI
 ```
 
-[proto/nes/README.md](proto/nes/README.md) has how it draws and what was measured.
+[docs/NES-Version.md](docs/NES-Version.md) lists what differs from the X16 version in play. [proto/nes/README.md](proto/nes/README.md) has how it draws and what was measured.
 
 ## Tests
 
