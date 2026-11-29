@@ -83,6 +83,8 @@ It is built with the NES version's directory behind its own (`-srcdirs src:src/s
 
 `src/snes/sound_data.p8` is checked in; `python3 tools/snes/make_sound.py` makes it again (it uses `tools/nes/make_sound.py`, which reads mido from the wheel in `tools/python`).
 
+[docs/SNES-Version.md](docs/SNES-Version.md) lists what differs from the X16 version in play.
+
 There is no automatic test. The tools run the image in MAME without a window; they need `mame` and MAME's ROM of the sound chip, `snes/spc700.rom`, in the directory that `SNES_ROMS` names:
 
 ```sh
