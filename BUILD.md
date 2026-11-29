@@ -52,7 +52,7 @@ It needs a p8p8 after 0.7.1: one with the `nesmmc1` target and the library's `ne
 
 The arena is 30 columns wide (40 on the other two). The music is the same song on the two square waves, the triangle and the noise; `src/nes/sound_data.p8` is checked in, and `python3 tools/nes/make_sound.py` makes it again from the MIDI and the X16's effect tables (it reads mido from the wheel in `tools/python`).
 
-There is no automatic test. `make build/nth` builds a NES without a window (`tools/nes/nth.cpp`), and the tools beside it run the image in it:
+`make test-nes` builds `build/nth`, a NES without a window (`tools/nes/nth.cpp`), runs `tests/nes_test.py` in it and compares what that finds with `tests/expected/nes.txt`: the pages, a game in every mode with a floor for its speed, pause, the saved scores, the drones' cells and the music's notes. It needs the C++ compiler and Python 3, and takes about 15 seconds. The tools beside `nth` measure and show more:
 
 ```sh
 python3 tools/nes/game.py --wave 20            # the speed of a game, and where the time goes
@@ -71,7 +71,7 @@ A version for the SNES is being made on the same game code. It is not part of `m
 make snes         # build/snes/rail_gunner.sfc
 ```
 
-It needs a p8p8 after 0.7.1, one with the `snes` target. The image is a 32 KB cartridge ("LoROM") with 2 KB of RAM and a battery for the high scores; it runs in a SNES emulator and from a flash cartridge.
+It needs a p8p8 after 0.7.1, one with the `snes` target and its `snessave` module. The image is a 32 KB cartridge ("LoROM") with 2 KB of RAM and a battery for the high scores; it runs in a SNES emulator and from a flash cartridge.
 
 It is built with the NES version's directory behind its own (`-srcdirs src:src/snes:src/nes`): the pages of text, the HUD and the text routines are the NES version's files, as both pictures are 32 tiles wide. What differs from the NES version:
 
@@ -85,7 +85,7 @@ It is built with the NES version's directory behind its own (`-srcdirs src:src/s
 
 [docs/SNES-Version.md](docs/SNES-Version.md) lists what differs from the X16 version in play.
 
-There is no automatic test. The tools run the image in MAME without a window; they need `mame` and MAME's ROM of the sound chip, `snes/spc700.rom`, in the directory that `SNES_ROMS` names:
+`make test-snes` looks at the image's header (`tools/check_image.py`), and runs `tests/snes_test.py` in MAME when MAME is there: the same checks as the NES version's, compared with `tests/expected/snes.txt`, in about two minutes. MAME needs its ROM of the sound chip, `snes/spc700.rom`, in the directory that `SNES_ROMS` names; without MAME or the ROM the target says that those tests were not run. The tools run the image in MAME the same way:
 
 ```sh
 python3 tools/snes/snes.py shot build/snes/title.png     # a picture of a page
@@ -94,6 +94,8 @@ python3 tools/snes/hear.py                               # MAME's recording of t
 ```
 
 ## Tests
+
+CI (`.github/workflows/ci.yml`, for every pull request, and the release workflow) runs `sh tools/ci/build.sh`: `make check test` and the offline X16 build, and `make test-nes test-snes` when the p8p8 release that the script names can build those versions. CI has no emulator and no console's ROM, so the SNES version is only built there and its header checked; `make test-snes` with MAME, the speed measurements and `tools/snes/hear.py` are for a developer's computer.
 
 `make test` builds both versions, builds `build/gth` from `tools/gametank/gth.cpp` with the C++ compiler (`CXX`, by default `c++`), and runs `tests/gametank_test.py`: the GameTank image runs in `gth`, a GameTank without a window, and what the test finds is compared with `tests/expected/gametank.txt`. It needs Python 3 and takes about 20 seconds. The X16 version is only built.
 

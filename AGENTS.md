@@ -30,7 +30,8 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
   (`-target nesmmc1`) and for the SNES (`-target snes`).  See "The NES
   version" and "The SNES version" below.
 - Use upstream p8p8 0.7.0 (`p8c`) and 64tass for the two-target build
-  and releases. The bundled p8p8 0.6.0 in `build.sh` and `build.cmd`
+  and releases; a newer p8p8 builds them too, and the NES and SNES
+  versions need one (their sections say which). The bundled p8p8 0.6.0 in `build.sh` and `build.cmd`
   supports the offline X16 build. GameTank uses p8p8's `gametank` target and
   overlays. Use `prog8c -libsearch` and the reference files to look up the
   Prog8 standard library.
@@ -86,7 +87,10 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
 - `make nes` builds `build/nes/rail_gunner.nes` from `src/nes/`.  It is not
   part of `make`, `make check` or `make test`, and no release has it.  It
   needs a p8p8 after 0.7.1 that has `nes.on_vblank` and `nes.save`
-  (`tools/nes/check_library.py` looks, and `make nes` stops without them).
+  (`tools/check_library.py` looks, and `make nes` stops without them).
+- `make test-nes` runs its tests: see "Testing" below.  Run it after a
+  change to `src/nes/`, `src/game.p8`, `src/scores.p8` or
+  `src/life_field.p8`.
 - Read `.context/nes_sdk.md` before changing it, and
   `proto/nes/README.md`, which says how it draws, what was measured and
   with what.
@@ -111,14 +115,16 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
   `python3 tools/nes/game.py --wave 20` (speed, and no write to the PPU
   after the blank), `python3 tools/nes/drones.py` (the grid against the
   game's drones) and `python3 tools/nes/hear.py` (the music against the
-  MIDI).  `tools/nes/page.py` makes a picture of a page.  These are not
-  part of `make test`.
+  MIDI).  `tools/nes/page.py` makes a picture of a page.  `make test-nes`
+  runs the last two and checks the speed against a floor for each mode;
+  the measurements themselves are yours to read.
 
 ## The SNES version
 
 - `make snes` builds `build/snes/rail_gunner.sfc` from `src/snes/`.  It is
   not part of `make`, `make check` or `make test`, and no release has it.
-  It needs a p8p8 after 0.7.1 that has the `snes` target.
+  It needs a p8p8 after 0.7.1 that has the `snes` target, with
+  `snes.map_changed`, `snes.font` and the `snessave` module.
 - Read `.context/snes_sdk.md` before changing it.
 - It is built with **two** directories: `-srcdirs src:src/snes:src/nes`.
   What `src/snes/` does not have is the NES version's: `pages.p8`,
@@ -130,18 +136,23 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
   `textArt`, `tint`, `flash`, `sign`, which both video blocks have.
 - `src/snes/` has `video`, `input`, `audio`, `storage`, `target` and
   `sound_data.p8` (made by `tools/snes/make_sound.py`; do not edit it).
+  `%import snessave` in the storage block is what makes the cartridge one
+  with RAM and a battery: without it an emulator writes no save file.
   Everything is in the main bank of 32 KB (`-meminfo`); no overlays yet.
 - The game draws everything itself, as on the X16: `video.DRAWS_DRONES`
   and `video.SHOTS_ARE_SPRITES` are false.  A cell is a word in the
   library's copy of layer 1's map; the copy goes to the screen when a tick
   or a page is complete (`video.shows()`).  The program is ROM: no array
   with values is written to, no code changes itself.
-- There is no automatic test.  `tools/snes/snes.py` runs the image in
-  MAME without a window (`mame`, and MAME's `snes/spc700.rom` in the
-  directory that `SNES_ROMS` names): `snes.py shot FILE.png` for a
-  picture, `snes.py speed --wave 20` for the speed of a game.
-  `tools/snes/hear.py` compares MAME's recording of the sound with the
-  MIDI.  Measure after a change to anything that runs every tick.
+- `make test-snes` runs its tests: see "Testing" below.  They need MAME
+  (`mame`) and MAME's `snes/spc700.rom` in the directory that `SNES_ROMS`
+  names; without them only the image's header is checked, so say so when
+  you could not run them.
+- `tools/snes/snes.py` runs the image in MAME without a window:
+  `snes.py shot FILE.png` for a picture, `snes.py speed --wave 20` for the
+  speed of a game.  `tools/snes/hear.py` compares MAME's recording of the
+  sound with the MIDI (it needs numpy, and is not part of the tests).
+  Measure after a change to anything that runs every tick.
 
 ## Things to keep working
 
@@ -268,5 +279,26 @@ saving the high scores to flash.  The output is compared with
   any, can load `build/cx16/rail_gunner.prg`, write memory and take a
   screenshot): the attract demo starts after 12 idle seconds on the title
   page and shows the arena, the HUD and play.
+
+`make test-nes` and `make test-snes` do the same for the two versions that
+are being made, with the checks of `tests/console_checks.py`, which both
+share: the pages, the settings, the demo, a game in every mode with a floor
+for its speed, pause, the end of a game and the saved scores.
+
+- `make test-nes` runs the NES version in `nth` (`tools/nes/nth.cpp`, built
+  with the C++ compiler; no emulator is needed) and compares with
+  `tests/expected/nes.txt`.  It also checks that nothing is written to the
+  PPU after the vertical blank, that the drones are in their cells and that
+  the music's notes are the MIDI's.  About 15 seconds.
+- `make test-snes` checks the image's header (`tools/check_image.py`) and,
+  when MAME and `SNES_ROMS` are there, runs the SNES version in MAME and
+  compares with `tests/expected/snes.txt`.  About two minutes.
+- A change to `src/nes/pages.p8`, `screens_platform.p8` or `text.p8`
+  changes the pages of both: run both.
+- CI (`tools/ci/build.sh`, for every pull request and release) runs
+  `make check test`, and `make test-nes test-snes` when its compiler can
+  build those versions.  It has no emulator: the SNES version is only
+  built there.  CI does not replace `make test-snes` with MAME, the speed
+  measurements or playing the game.
 
 Ask before changing any of the tests.

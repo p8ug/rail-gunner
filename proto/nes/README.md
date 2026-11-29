@@ -1,5 +1,13 @@
 # A prototype of the arena on the NES
 
+**This is the record of how the NES version was arrived at**, in the order in
+which it was measured: the prototype first, then the game itself, step by
+step.  The last table of each part is the state of things; the game's
+renderer is `src/nes/video_platform.p8`, whose comments describe it as it
+is.  [BUILD.md](../../BUILD.md#nes) says how to build and measure the
+version, [docs/NES-Version.md](../../docs/NES-Version.md) what differs in
+play.
+
 Before a port to the NES (`-target nesmmc1`) is begun, this answers two
 questions: can the arena be drawn within a vertical blank, and what does
 drawing cost of a frame's 29,780 cycles.  It is not the game: `arena.p8`
