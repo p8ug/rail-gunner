@@ -93,6 +93,32 @@ python3 tools/snes/snes.py speed --wave 20 --mode 3      # the speed of a game
 python3 tools/snes/hear.py                               # MAME's recording of the sound against the MIDI
 ```
 
+## Genesis
+
+A version for the Sega Genesis (Mega Drive) is being made on the same game code. It is not part of `make` or of a release.
+
+```sh
+make genesis      # build/genesis/rail_gunner.gen
+```
+
+It needs a p8p8 with the `genesis` target (after 0.8.0), and `vasmm68k_mot` and `vlink` on the path, which the compiler runs. The image is a 128 KB cartridge with 8 KB of RAM and a battery for the high scores; it runs in a Genesis emulator and from a flash cartridge.
+
+All of it is Prog8, the routines too that are assembly on the 6502 machines (`src/68000/game_hot.p8`): the version is also there to measure the compiler's 68000 code. [docs/Genesis-Version.md](docs/Genesis-Version.md) lists what differs from the X16 version in play.
+
+`src/genesis/sound_data.p8` is checked in; `python3 tools/genesis/make_sound.py` makes it again.
+
+`make test-genesis` looks at the image's header (`tools/check_image.py`), and runs `tests/genesis_test.py` in MAME when MAME is there: the same checks as the NES and the SNES version's, compared with `tests/expected/genesis.txt`, in about four minutes. MAME's `genesis` machine needs no ROM file. The tools run the image the same way:
+
+```sh
+python3 tools/genesis/genesis.py shot build/genesis/title.png   # a picture of a page
+python3 tools/genesis/genesis.py speed --wave 20 --mode 3       # the speed of a game
+python3 tools/genesis/profile.py --wave 20                      # where the time goes, by routine
+python3 tools/genesis/profile.py --routine video.cell           # one routine's instructions, and their cycles
+python3 tools/genesis/hear.py                                   # MAME's recording of the sound against the MIDI
+```
+
+The speed of a game varies by several points with what happens in it: `--step 110` to `--step 190` changes the steering, and the mean of a few is what to compare.
+
 ## Tests
 
 CI (`.github/workflows/ci.yml`, for every pull request, and the release workflow) runs `sh tools/ci/build.sh`: `make check test` and the offline X16 build, and `make test-nes test-snes` (the script names the p8p8 release that it downloads; it fails when the NES or the SNES image is not built, so a release is not made without them). CI has no emulator and no console's ROM, so the SNES version is only built there and its header checked; `make test-snes` with MAME, the speed measurements and `tools/snes/hear.py` are for a developer's computer.
