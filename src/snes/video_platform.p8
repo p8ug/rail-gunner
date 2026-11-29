@@ -27,7 +27,7 @@
 ; number), and a palette's colours 1, 2, 4 and 8 are four of the shades (the
 ; shade's bits 2 and up are the palette).  Shades 16 to 19 are this
 ; version's own, in palette 4: the white and the orange of a blast's
-; middle, and the dim yellow of a line that flashes.
+; middle, the dim yellow of a line that flashes, and the grid's lines.
 ;
 ; Text has the colour of its two by two tiles, as on the NES (text.p8):
 ; `tints` has which of four for each such block, and tintShade[] the shade.
@@ -67,7 +67,7 @@ video {
     const ubyte RESERVE_PACK = 157
     const ubyte BLAST_MIDDLE = 160      ; a blast's own tiles: 160 to 165
     const ubyte BORDER_COLOR = 2
-    const ubyte GRID_COLOR = 5
+    const ubyte GRID_COLOR = 18         ; the X16's grid colour at 60% of its brightness
     const ubyte COLUMNS = 30            ; the grid's width, which is the arena's
     const bool DRAWS_DRONES = false     ; the game draws the drones: game.drawObjects()
     const bool SHOTS_ARE_SPRITES = false    ; the pulses and the bolts are cells of the grid
@@ -146,7 +146,7 @@ video {
     ; The X16's sixteen colours (its colour 5 as the X16 version sets it, for
     ; the grid), and this version's four, as the SNES has them: five bits
     ; each of red, green and blue.
-    uword[20] shades = [$0000, $7fff, $0011, $77f5, $6519, $3339, $5400, $3bbd, $2a3b, $010c, $39df, $18c6, $39ce, $33f5, $7e20, $5ef7, $7fff, $01d1, $2a3b, $2a3b]
+    uword[20] shades = [$0000, $7fff, $0011, $77f5, $6519, $3339, $5400, $3bbd, $2a3b, $010c, $39df, $18c6, $39ce, $33f5, $7e20, $5ef7, $7fff, $01d1, $1def, $2a3b]
     ubyte[3] artShades = [1, 13, 8]     ; text.p8's colours for a tile: white, green, orange
 
     sub init() {

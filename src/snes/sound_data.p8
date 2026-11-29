@@ -132,4 +132,13 @@ sounddata {
         .byte 9,18,30,6,213,9,18,30,3,54,8,12,30,3,117,7
         .byte 9,30,3,227,5,6,0,0
     }}
+    ; the shot, a frame at a time: its pulse's pitch and volume, its sawtooth's, its
+    ; noise's rate and volume
+    const ubyte SHOT_FRAMES = 5
+    uword[5] shotPitch = [3548, 1366, 778, 565, 397]
+    ubyte[5] shotVolume = [22, 17, 10, 5, 2]
+    uword[5] shotBody = [473, 404, 298, 229, 172]
+    ubyte[5] shotBodyVolume = [33, 28, 21, 14, 7]
+    ubyte[5] shotRate = [29, 27, 24, 22, 20]
+    ubyte[5] shotNoise = [24, 18, 11, 6, 2]
 }

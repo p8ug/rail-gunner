@@ -2,12 +2,18 @@
 ; (src/nes/music_platform.p8, which this version is built with, starts and
 ; stops it).  src/snes/sound_data.p8 has the notes and the effects' frames.
 ;
-; The sound chip has eight voices, of which six are used: the song's riff
-; (a pulse), lead (a square wave), bass (a triangle) and drums (noise), and
-; an effect's tone and its noise.  So an effect takes nothing from the
+; The sound chip has eight voices: the song's riff (a pulse), lead (a
+; square wave), bass (a triangle) and drums (noise), an effect's tone and
+; its noise, and two for the shot.  So an effect takes nothing from the
 ; song, but for the drums while it has noise: the chip's noise has one rate
 ; for all voices.  A new effect cuts off the one that sounds unless that
 ; one ranks higher.
+;
+; The shot is not such an effect: it is the X16 version's, a pulse that
+; falls with a sawtooth under it and a burst of noise, on its own two
+; voices, so that nothing cuts it off and it cuts nothing off.  Its noise is
+; in the effects' noise voice when no effect has that, and the drums sound
+; at its rate while it lasts.
 ;
 ; tick() is called once in a tick of the game: it does the work of as many
 ; frames as have passed, so that the song keeps its time when a tick is
@@ -20,6 +26,7 @@ audio {
     const ubyte BASS_FRAMES = 11    ; a note of the bass is this long
     const ubyte BASS_VOLUME = 40
     const ubyte DRUM_FRAMES = 6
+    const ubyte MAIN_VOLUME = 96    ; of 127: with all eight voices at once nothing is cut off
     const ubyte SILENT = $ff        ; a voice's frame when it does not sound
     const ubyte RIFF = 0            ; the voices
     const ubyte LEAD = 1
@@ -27,6 +34,8 @@ audio {
     const ubyte DRUMS = 3
     const ubyte TONE = 4            ; an effect's
     const ubyte NOISE = 5
+    const ubyte SHOT_TONE = 6       ; the shot's pulse
+    const ubyte SHOT_BODY = 7       ; and its sawtooth
 
     ubyte lastFrame
     bool playing
@@ -36,8 +45,10 @@ audio {
     ubyte effectLeft, effectRank
     bool effectNoise
     uword effectAt                  ; its next frame, in sounddata.frames
-    uword[6] nowPitch               ; what each voice was last given
-    ubyte[6] nowVolume
+    ubyte shotLeft                  ; frames left of the shot
+    ubyte shotRate                  ; its noise's rate in this frame, or 0
+    uword[8] nowPitch               ; what each voice was last given
+    ubyte[8] nowVolume
 
     ; the loudness of a note's 16 frames: the riff plucked, the lead held
     ubyte[32] shape = [
@@ -50,15 +61,19 @@ audio {
 
     sub init() {
         ubyte voice
-        for voice in 0 to 5 {
+        for voice in 0 to 7 {
             nowPitch[voice] = 0
             nowVolume[voice] = 0
         }
         snes.sound_off()
+        snes.dsp($0c, MAIN_VOLUME)      ; the chip's main volume, left and right
+        snes.dsp($1c, MAIN_VOLUME)
         snes.wave(RIFF, snes.WAVE_PULSE)
         snes.wave(LEAD, snes.WAVE_SQUARE)
         snes.wave(BASS, snes.WAVE_TRIANGLE)
         snes.wave(TONE, snes.WAVE_SQUARE)
+        snes.wave(SHOT_TONE, snes.WAVE_PULSE)
+        snes.wave(SHOT_BODY, snes.WAVE_SAW)
         lastFrame = snes.frames_lo
         musicOff()
         silence()
@@ -92,8 +107,16 @@ audio {
         snes.noise(voice, rate, volume)
     }
 
-    ; No effect sounds.
+    ; No effect sounds, and no shot.
     sub silence() {
+        shotLeft = 0
+        shotRate = 0
+        tone(SHOT_TONE, 0, 0)
+        tone(SHOT_BODY, 0, 0)
+        effectOff()
+    }
+
+    sub effectOff() {
         effectLeft = 0
         effectRank = 0
         effectNoise = false
@@ -114,7 +137,7 @@ audio {
     }
 
     sub shot() {
-        effect(sounddata.SHOT)
+        shotLeft = sounddata.SHOT_FRAMES
     }
 
     sub hit() {
@@ -199,6 +222,9 @@ audio {
             if effectLeft != 0 {
                 effectFrame()
             }
+            if shotLeft != 0 {
+                shotFrame()
+            }
             if playing {
                 musicFrame()
             }
@@ -213,7 +239,27 @@ audio {
         effectAt += 5
         effectLeft--
         if effectLeft == 0 {
-            silence()
+            effectOff()
+        }
+    }
+
+    sub shotFrame() {
+        ubyte at = sounddata.SHOT_FRAMES - shotLeft
+        tone(SHOT_TONE, sounddata.shotPitch[at], sounddata.shotVolume[at])
+        tone(SHOT_BODY, sounddata.shotBody[at], sounddata.shotBodyVolume[at])
+        shotRate = 0
+        if not effectNoise {
+            shotRate = sounddata.shotRate[at]
+            noise(NOISE, shotRate, sounddata.shotNoise[at])
+        }
+        shotLeft--
+        if shotLeft == 0 {
+            shotRate = 0
+            tone(SHOT_TONE, 0, 0)
+            tone(SHOT_BODY, 0, 0)
+            if not effectNoise {
+                noise(NOISE, 0, 0)
+            }
         }
     }
 
@@ -254,6 +300,8 @@ audio {
             ubyte at = voiceNote[DRUMS] * DRUM_FRAMES + frame
             if effectNoise {
                 noise(DRUMS, 0, 0)
+            } else if shotRate != 0 {
+                noise(DRUMS, shotRate, drumVolume[at])
             } else {
                 noise(DRUMS, drumRate[at], drumVolume[at])
             }
