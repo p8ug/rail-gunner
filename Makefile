@@ -59,6 +59,18 @@
 #     pages of text and the HUD are the NES version's files.
 #     tools/snes/snes.py runs it in MAME without a window.
 #
+# test-nes:
+#     builds the NES version and nth, and runs tests/nes_test.py: the pages,
+#     a game in every mode and its speed, pause, the saved scores, the
+#     drones' cells and the music's notes, compared with
+#     tests/expected/nes.txt.  About 15 seconds; no emulator is needed.
+#
+# test-snes:
+#     builds the SNES version and looks at the image's header.  When MAME
+#     and its ROM of the SNES's sound chip are there (SNES_ROMS names the
+#     directory with snes/spc700.rom), it also runs tests/snes_test.py in
+#     MAME and compares with tests/expected/snes.txt: about two minutes.
+#
 # clean:
 #     removes everything in `build/`
 
@@ -97,7 +109,7 @@ GTSRCS	= $(COMMON) $(wildcard src/gametank/*.*)
 GTH	= build/gth
 CXX	?= c++
 
-.PHONY:	all check test clean run cx16 assets debug nes snes
+.PHONY:	all check test clean run cx16 assets debug nes snes test-nes test-snes
 
 all: $(PROGS)
 
@@ -123,7 +135,7 @@ nes:	$(NESROM)
 
 # The NES version needs p8p8's nes.on_vblank and nes.save (after 0.7.1).
 $(NESROM): $(COMMON) $(wildcard src/nes/*) | build/nes
-	@python3 tools/nes/check_library.py $(PCC)
+	@python3 tools/check_library.py nes $(PCC)
 	$(PCC) $(PCCARGSNES) -out build/nes $(SRCS)
 
 snes:	$(SNESROM)
@@ -131,6 +143,7 @@ snes:	$(SNESROM)
 # The SNES version: its own directory first, then the NES version's, whose
 # pages.p8, screens_platform.p8, text.p8 and music_platform.p8 it shares.
 $(SNESROM): $(COMMON) $(wildcard src/snes/*) $(wildcard src/nes/*) | build/snes
+	@python3 tools/check_library.py snes $(PCC)
 	$(PCC) $(PCCARGSSNES) -out build/snes $(SRCS)
 
 # nth: a NES without a window, for tools/nes
@@ -162,6 +175,19 @@ test:	all $(GTH)
 	python3 tests/gametank_test.py > build/gametank_test.txt
 	diff tests/expected/gametank.txt build/gametank_test.txt
 	@echo all tests passed
+
+# The NES version in nth: its own tests, and those it shares with the SNES.
+test-nes: $(NESROM) build/nth
+	python3 tools/check_image.py $(NESROM)
+	python3 tests/nes_test.py > build/nes_test.txt
+	diff tests/expected/nes.txt build/nes_test.txt
+	@echo all NES tests passed
+
+# The SNES version: the image's header, and in MAME when MAME and its ROM of
+# the sound chip are there (SNES_ROMS).
+test-snes: $(SNESROM)
+	python3 tools/check_image.py $(SNESROM)
+	python3 tests/snes_test.py --compare tests/expected/snes.txt
 
 #
 # end-of-file

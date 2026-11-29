@@ -79,15 +79,22 @@ emu.register_frame_done(function()
     if shots[frames] then manager.machine.video:snapshot() end
     if frames >= @FRAMES@ then
         log:close()
+        local from, count = @DUMP@
+        if count > 0 then
+            local out = io.open("dump.bin", "wb")
+            for at = from, from + count - 1 do out:write(string.char(mem:read_u8(0x7e0000 + at))) end
+            out:close()
+        end
         manager.machine:exit()
     end
 end)
 """
 
 
-def run(image, frames, press="", pokes=(), watch=(), shots=(), save=None, sound=False):
+def run(image, frames, press="", pokes=(), watch=(), shots=(), save=None, sound=False, dump=None):
     """Run the image for some frames.  pokes: (frame, address, value); watch: addresses,
-    read after every frame; sound: MAME records what is played, as out.wav.  Returns the
+    read after every frame; sound: MAME records what is played, as out.wav; dump: (address, count) of RAM
+    that is written to dump.bin at the end.  Returns the
     watched bytes of each frame, the pictures' files and the directory they are in."""
     roms = os.environ.get("SNES_ROMS")
     if not roms:
@@ -101,7 +108,8 @@ def run(image, frames, press="", pokes=(), watch=(), shots=(), save=None, sound=
            .replace("@POKE@", ",".join("%d:%x=%x" % p for p in pokes))
            .replace("@SHOTS@", ",".join(str(s) for s in shots))
            .replace("@WATCH@", ",".join("%x" % w for w in watch))
-           .replace("@FRAMES@", str(frames)))
+           .replace("@FRAMES@", str(frames))
+           .replace("@DUMP@", "%d,%d" % (dump or (0, 0))))
     (work / "run.lua").write_text(lua)
     env = dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy")
     done = subprocess.run([os.environ.get("P8P8_MAME", "mame"), "snes", "-rompath", roms, "-cart", "prog.sfc",

@@ -1,0 +1,29 @@
+name: Build and test
+
+# Every pull request and every push to main: all versions are built, and
+# tested as far as that goes without an emulator (tools/ci/build.sh says
+# what that is).  It does not replace the tests on a computer with MAME.
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out
+        run: |
+          git init .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          git fetch --depth=1 origin "$GITHUB_REF"
+          git checkout --detach FETCH_HEAD
+
+      - name: Build and test
+        run: sh tools/ci/build.sh

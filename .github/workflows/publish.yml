@@ -29,20 +29,8 @@ jobs:
           git fetch --depth=1 origin "refs/tags/$VERSION_TAG"
           git checkout --detach FETCH_HEAD
 
-      - name: Build and test both platforms
-        run: |
-          upstream="$RUNNER_TEMP/p8p8"
-          mkdir -p "$upstream"
-          curl --fail --location --retry 3 \
-            https://github.com/gillham/p8p8/releases/download/v0.7.0/p8p8-0.7.0-linux-x86_64.tar.gz \
-            --output "$upstream/p8p8.tar.gz"
-          echo "61318a6a6214abd4ba27481d85a0d06cfbc7e9a1f9de84cc7cb9dde5f45a9488  $upstream/p8p8.tar.gz" | sha256sum -c -
-          tar -xzf "$upstream/p8p8.tar.gz" -C "$upstream"
-          compiler="$upstream/p8p8-0.7.0-linux-x86_64"
-          export PATH="$PWD/tools/linux/64tass:$PATH"
-          make PCC="$compiler/bin/p8c -lib $compiler/lib/p8p8" check test
-          sh build.sh
-          cmp build/RAILGUN.PRG build/cx16/rail_gunner.prg
+      - name: Build and test
+        run: sh tools/ci/build.sh
 
       - name: Package runtime and source
         run: |
@@ -51,8 +39,16 @@ jobs:
           cp build/RAILGUN.PRG assets/
           cp build/gametank/rail_gunner.gtr assets/
           cp build/gametank/rail_gunner-flash.gtr assets/
+          # (the NES and the SNES image, when the compiler of tools/ci/build.sh built them)
+          more=""
+          for image in build/nes/rail_gunner.nes build/snes/rail_gunner.sfc; do
+            if [ -f "$image" ]; then
+              cp "$image" assets/
+              more="$more $(basename "$image")"
+            fi
+          done
           cp README.md LICENSE assets/
-          (cd assets && zip -q "$stem.zip" RAILGUN.PRG rail_gunner.gtr rail_gunner-flash.gtr README.md LICENSE)
+          (cd assets && zip -q "$stem.zip" RAILGUN.PRG rail_gunner.gtr rail_gunner-flash.gtr $more README.md LICENSE)
           rm assets/README.md assets/LICENSE
           git archive --format=zip --prefix="$stem-Build/" --output="assets/$stem-Build.zip" HEAD
           unzip -tq "assets/$stem.zip"
