@@ -352,6 +352,31 @@ Prog8's usual `txt` routines work: `txt.print`, `print_ub`, `print_uw`,
 - `txt.cls()` switches the picture off for a moment.
 - Printing goes through the draw queue, 16 characters per frame.
 
+### 4.8 A routine of your own in the vertical blank
+
+The draw queue is 16 tiles or so a frame.  A program that changes more
+writes its own list and sends it in the blank itself:
+
+```prog8
+nes.on_vblank(&blank.write)     ; from now on, in every vertical blank
+nes.on_vblank(0)                ; no more
+```
+
+- It is called after the sprites' list has gone to the PPU and before the
+  draw queue, and has some 1,600 cycles, less what the queue holds.
+- The library sets the scroll position, PPUCTRL and PPUMASK afterwards: the
+  routine may leave the PPU's address wherever it ended.
+- It comes in the middle of anything.  It must leave the zero page's
+  scratch cells and `cx16.r0`-`r15` as they are: write it in assembly that
+  uses A, X, Y and variables of its own.
+- With `nesmmc1` it must be in the main program and call nothing in a bank.
+- It is not called between `screen_off()` and `screen_on()`, nor in a blank
+  in which the draw queue is being added to or `txt.clear()` runs.  So bulk
+  writes with the picture off need no guard.  A list that the main program
+  is still building does: a flag of the program's own that says "ready"
+  (`src/nes/video_platform.p8`, `ready`).
+- `nes.queue_busy` is the library's, a counter: never assign to it.
+
 ## 5. Input
 
 Call `nes.update_inputs()` once per frame.
@@ -480,6 +505,25 @@ RAM always is.  Data in a bank is only while that bank is in the window:
 `txt.print` and the queue routines without an address (`queue_tile`,
 `queue_fill`, `queue_palette`, `queue_attribute`) copy their values and
 have no such limit.
+
+### 7.3 Calls out of a bank without a change of banks
+
+A call from a bank into the main program changes banks twice (about 160
+cycles).  `%option overlay_data` in the calling block and `%option
+overlay_safe` in the called block of the main program make it a plain
+`jsr`, with the caller's bank still in the window: the called block must
+never choose a bank itself.  With `overlay_data` the block's strings and
+arrays with values are in its bank, and can be handed only to the library
+and to `overlay_safe` blocks.  Rail Gunner's renderer is called 35 to 100
+times a tick this way (`src/nes/target_platform.p8`).
+
+### 7.4 What is kept when the machine is off
+
+`nes.save` is a byte array of 256, the last page of the cartridge's RAM
+($7f00-$7fff); the header says that the cartridge has a battery.  The
+variables have the 7,936 bytes before it.  Nothing ever clears that page,
+not at the first power-on either: check a marker and a checksum before
+trusting what is there (`src/nes/storage_platform.p8`, `src/scores.p8`).
 
 ## 8. Other modules
 

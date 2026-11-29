@@ -26,6 +26,8 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
 - This project is Rail Gunner, a game written in the Prog8 programming
   language for two machines: the Commander X16 (`-target cx16`) and the
   GameTank (`-target gametank`).  `README.md` describes the game.
+  A third version, for the NES with the MMC1 (`-target nesmmc1`), is being
+  made: see "The NES version" below.
 - Use upstream p8p8 0.7.0 (`p8c`) and 64tass for the two-target build
   and releases. The bundled p8p8 0.6.0 in `build.sh` and `build.cmd`
   supports the offline X16 build. GameTank uses p8p8's `gametank` target and
@@ -61,15 +63,15 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
 - Target specific (non-portable) code goes in the target's directory,
   `src/cx16/` or `src/gametank/`, in a file named after the module with
   `_platform.p8` appended, e.g. `src/cx16/input_platform.p8` imported with
-  `%import input_platform`.  Both directories have the same set: `video`,
+  `%import input_platform`.  Both directories (and `src/nes/`) have the same set: `video`,
   `screens`, `input`, `audio`, `music`, `storage` and `target`.  A routine
   that the game calls has to be in both, with the same parameters.
 - `-srcdirs` always includes `src` plus only the current target's
   directory, so the right `_platform.p8` is picked up:
   `-srcdirs src:src/cx16` with `-target cx16`, `-srcdirs src:src/gametank`
   with `-target gametank`.
-- A change to `src/game.p8` or `src/scores.p8` changes both versions:
-  build and check both.  Assembly there names the virtual registers
+- A change to `src/game.p8` or `src/scores.p8` changes both versions (and
+  the NES version: `make nes`): build and check both.  Assembly there names the virtual registers
   (`cx16.r0L`), never their addresses, which differ between the machines.
 - On the GameTank the game is in a bank of the cartridge
   (`src/gametank/target_platform.p8` says what is where).  Read
@@ -77,6 +79,39 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
   blocks call each other.
 - Try to use portable libraries, and create portable libraries and code
   as much as possible.  Ask questions if you're unsure.
+
+## The NES version
+
+- `make nes` builds `build/nes/rail_gunner.nes` from `src/nes/`.  It is not
+  part of `make`, `make check` or `make test`, and no release has it.  It
+  needs a p8p8 after 0.7.1 that has `nes.on_vblank` and `nes.save`
+  (`tools/nes/check_library.py` looks, and `make nes` stops without them).
+- Read `.context/nes_sdk.md` before changing it, and
+  `proto/nes/README.md`, which says how it draws, what was measured and
+  with what.
+- `src/nes/` has the same `_platform.p8` set as the other two, and also
+  `text.p8` (text and the HUD's digits), `pages.p8` (the pages of the
+  menu, in a bank of their own) and `sound_data.p8` (made by
+  `tools/nes/make_sound.py`; do not edit it).  The arena is 30 columns
+  wide, not 40: `video.COLUMNS`.
+- The main program is the cartridge's last 16 KB and is always there; the
+  game and the pages are in banks (`src/nes/target_platform.p8`).  A block
+  with `%option overlay_safe` (video, text, audio) is called with the
+  caller's bank left in the window: it must be in the main program and
+  call nothing in a bank.  The routine of the vertical blank
+  (`blank.write`) has the same rule and uses only A, X and Y.
+- `src/game.p8` asks the video block what it does itself, with constants
+  that are false on the X16 and the GameTank (`video.DRAWS_DRONES`,
+  `video.SHOTS_ARE_SPRITES`).  A change for the NES in shared code goes
+  behind such a constant, so that the other two programs stay the same
+  byte for byte: compare their checksums before and after.
+- A frame is 29,780 cycles and the vertical blank 2,273.  After a change
+  to anything that runs every tick, measure: `make build/nth`, then
+  `python3 tools/nes/game.py --wave 20` (speed, and no write to the PPU
+  after the blank), `python3 tools/nes/drones.py` (the grid against the
+  game's drones) and `python3 tools/nes/hear.py` (the music against the
+  MIDI).  `tools/nes/page.py` makes a picture of a page.  These are not
+  part of `make test`.
 
 ## Things to keep working
 
@@ -131,11 +166,14 @@ already cover.
 | `modules.md`         |partial|Prog8 standard library modules|
 | `versions.md`         |partial|Prog8 compiler versions and their features|
 | `gametank_sdk.md`     |complete|GameTank game development: the SDK routines of the `gametank` target, with examples|
+| `nes_sdk.md`          |complete|NES game development with the `nes` and `nesmmc1` targets: the PPU, the vertical blank, banks, the save page|
 | `life_and_releases.md` |current|Life simulation and rendering constraints, two-platform validation, and release packaging|
 
 Only look in `.context/versions.md` if there is a possible compiler bug.
 
 Read `.context/gametank_sdk.md` before writing or changing a GameTank program.
+
+Read `.context/nes_sdk.md` before writing or changing the NES version.
 
 ### Finding context
 - When grepping in `.prog8-reference` add `--include=*.p8` to limit the

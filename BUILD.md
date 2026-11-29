@@ -40,6 +40,29 @@ python -c "import sys, runpy; sys.path.insert(0, '.music-deps'); runpy.run_path(
 
 The first needs only Python; the second reads the MIDI and needs mido, installed as below.
 
+## NES
+
+A version for the NES with the MMC1 mapper is being made on the same game code. It is not part of `make` or of a release.
+
+```sh
+make nes          # build/nes/rail_gunner.nes
+```
+
+It needs a p8p8 after 0.7.1: one with the `nesmmc1` target and the library's `nes.on_vblank` and `nes.save`. `make nes` looks in the compiler's library first and stops when they are not there. The image is a 256 KB cartridge with 8 KB of RAM, a battery for the high scores, and its pictures in RAM (CHR RAM); it runs in an NES emulator such as Mesen or a RetroArch core.
+
+The arena is 30 columns wide (40 on the other two). The music is the same song on the two square waves, the triangle and the noise; `src/nes/sound_data.p8` is checked in, and `python3 tools/nes/make_sound.py` makes it again from the MIDI and the X16's effect tables (it reads mido from the wheel in `tools/python`).
+
+There is no automatic test. `make build/nth` builds a NES without a window (`tools/nes/nth.cpp`), and the tools beside it run the image in it:
+
+```sh
+python3 tools/nes/game.py --wave 20            # the speed of a game, and where the time goes
+python3 tools/nes/page.py build/nes/title.png  # a picture of a page
+python3 tools/nes/drones.py                    # the grid against the game's drones
+python3 tools/nes/hear.py                      # the notes played against the MIDI
+```
+
+[proto/nes/README.md](proto/nes/README.md) has how it draws and what was measured.
+
 ## Tests
 
 `make test` builds both versions, builds `build/gth` from `tools/gametank/gth.cpp` with the C++ compiler (`CXX`, by default `c++`), and runs `tests/gametank_test.py`: the GameTank image runs in `gth`, a GameTank without a window, and what the test finds is compared with `tests/expected/gametank.txt`. It needs Python 3 and takes about 20 seconds. The X16 version is only built.

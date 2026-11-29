@@ -18,24 +18,24 @@ written to).  Nothing here has run on a console or in another emulator.
 ## To run it
 
 ```sh
-mkdir -p build/nes build/nes-hook
-c++ -O2 -std=c++17 -w -o build/nth tools/nes/nth.cpp tools/gametank/mos6502/mos6502.cpp
-p8c -srcdirs proto/nes -asmlist -target nesmmc1 -out build/nes proto/nes/arena.p8
-python3 tools/nes/nth.py --pad 0 --shot build/nes/shot.png
-
-# with a library whose vertical blank calls the program (see below)
-python3 tools/nes/hook_library.py build/p8p8lib
-p8c -lib build/p8p8lib -srcdirs proto/nes -asmlist -target nesmmc1 -out build/nes-hook proto/nes/arena.p8
-python3 tools/nes/nth.py --image build/nes-hook/arena.nes --pad 88 --shot build/nes-hook/shot.png
+make build/nth
+mkdir -p build/proto
+p8c -srcdirs proto/nes -asmlist -target nesmmc1 -out build/proto proto/nes/arena.p8
+python3 tools/nes/nth.py --image build/proto/arena.nes --pad 0 --shot build/proto/shot.png
 ```
 
-The game itself (`src/nes/`), with the stock library and with the hook:
+The prototype's "library with the hook" was a copy of p8p8 0.7.1's library
+with a patch (`tools/nes/hook_library.py`, in this repository's history).
+p8p8 has the hook itself since (`nes.on_vblank`), which the game uses; the
+prototype was left as it was measured, and with today's library it runs as
+"stock library" only.
+
+The game itself (`src/nes/`):
 
 ```sh
 make nes
 python3 tools/nes/game.py --wave 12 --shot build/nes/shot.png
-p8c -lib build/p8p8lib -srcdirs src:src/nes -asmlist -target nesmmc1 -out build/nes-hook src/rail_gunner.p8
-python3 tools/nes/game.py --image build/nes-hook/rail_gunner.nes --wave 20 --mode 3 --routines
+python3 tools/nes/game.py --wave 20 --mode 3 --routines
 ```
 
 `--pad` is what is held on the controller at the start, which chooses the
@@ -308,7 +308,95 @@ Percent of full speed, as above:
 - A save fails (there is no battery RAM yet), and the page after a new high
   score says so.
 
-## For p8p8's NES library
+## On p8p8's own hook, with saved scores
+
+p8p8 after 0.7.1 has what was asked for below: `nes.on_vblank()`, the last
+page of the cartridge's RAM as `nes.save` behind a battery, and the two
+overlay options in its NES notes.  The game uses them (`make nes` says so
+when the compiler is older), and nothing is patched any more:
+
+- `video.init()` gives `blank.write()` to `nes.on_vblank()`.  The library
+  sets the scroll position and the control registers after it.
+- A page is drawn between `nes.screen_off()` and `nes.screen_on()`, during
+  which the blank calls nothing.  `nes.queue_busy` is not touched.
+- The "stock library" way (the list written by the main program after a
+  wait) is gone, and with it the first two columns of the tables above.
+- `src/nes/storage_platform.p8` keeps the high scores in `nes.save`, two
+  slots of 64 bytes.  A page of `$ff` is not taken for a table; a table
+  that was saved is there after the machine was off (`nth --save FILE` is
+  the battery).
+
+Percent of full speed and cycles for a tick, sprites on:
+
+| | speed | a tick |
+|---|---|---|
+| classic, wave 1 | 100 | 20,100 |
+| classic, wave 6 | 97 | 23,500 |
+| classic, wave 12 | 87 | 30,800 |
+| classic, wave 20 | 75 | 38,300 |
+| classic, wave 40 | 78 | 36,700 |
+| Conway Life, wave 20 | 96 | 27,400 |
+| HighLife, wave 20 | 90 | 30,000 |
+| rule 30, wave 20 | 77 | 37,600 |
+| rule 110, wave 20 | 76 | 38,600 |
+
+As before within what runs differ by.  No write to the PPU after the
+blank's end; the last write of a blank was 1,950 cycles into it at most in
+99 of 100 frames (the blank is 2,273).
+
+## Sound, and the drones and the shots drawn by the video block
+
+**Sound** (`src/nes/audio_platform.p8`, `src/nes/sound_data.p8`, made by
+`tools/nes/make_sound.py` from the MIDI and the X16's effect tables).  The
+song's riff is on the first square wave, the lead on the second, the bass on
+the triangle, the drums on the noise.  An effect borrows the first square
+wave from the riff, and the noise when it has noise.  `audio.tick()` does
+the frames that have passed since it was last called, so the song keeps its
+time in a slow wave.  It costs 450 to 600 cycles a tick.
+
+`nth` has no sound.  `tools/nes/hear.py` reads what is written to the sound
+chip: the lead's and the bass's notes are the MIDI's, all of them, and none
+is more than 3 frames from its time, at wave 1 and at wave 20.  How it
+sounds nobody has heard.
+
+**Speed.**  Two things that the game does for every object in every tick
+are done by the NES's video block instead, from the game's variables
+(`video.DRAWS_DRONES`, `video.SHOTS_ARE_SPRITES`: false on the X16 and the
+GameTank, whose programs are the same bytes as before):
+
+- `video.drawDrones()` draws the drones, in assembly, and the game does not
+  erase them at the start of a tick (but in the Life modes).  The cell that
+  each was drawn in is kept: one that stands still costs a look at its
+  cell, one that moved or is gone has its old cell erased.
+- `video.drawShots()` places the pulses and the bolts as sprites, and the
+  game does not erase them: they were never in the grid.  The switch that
+  made them cells (`video.sprites`, `game.py --cells`) is gone.
+
+`tools/nes/drones.py` plays nine games and looks at the grid after every
+tick that ended within its frame: every drone is in its cell as
+`game.drawObjects()` would draw it, and no cell shows a drone that is not
+there (over 100,000 drones' cells, none wrong).
+
+Percent of full speed and cycles for a tick, with sound:
+
+| | speed | a tick | five runs |
+|---|---|---|---|
+| classic, wave 1 | 100 | 17,200 | |
+| classic, wave 6 | 99 | 19,500 | |
+| classic, wave 12 | 94 | 25,800 | 94 to 95 |
+| classic, wave 20 | 81 | 34,100 | 80 to 86 |
+| classic, wave 40 | 82 | 34,500 | 79 to 82 |
+| Conway Life, wave 20 | 98 | 26,300 | |
+| HighLife, wave 20 | 95 | 26,700 | |
+| rule 30, wave 20 | 92 | 28,900 | |
+| rule 110, wave 20 | 96 | 27,400 | |
+
+("Five runs": the steering changed every 110, 130, 150, 170 and 190
+frames.)  What is left of a busy classic tick is the game's own work, about
+17,000 cycles (looking for what a shot hits, moving the trains), and 14,000
+in the video block, of which the list for the blank is 3,300.
+
+## For p8p8's NES library (as it was asked; the first, the second and the battery are done)
 
 - **A call from the vertical blank into the program** (point 2).  After the
   sprites' list is sent, and with or in place of the draw queue.  The
