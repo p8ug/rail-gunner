@@ -1,4 +1,5 @@
-; Rail Gunner's pages of text for the NES: the title page with its menu, the
+; Rail Gunner's pages of text for the NES, and for the SNES, which is built
+; with this file: the title page with its menu, the
 ; high scores, the help, and what comes after a game.
 ;
 ; A page is 28 columns from column 2, in rows 1 to 28.  It is drawn with the
@@ -140,12 +141,8 @@ pages {
 
     ; "GET READY" flashes: its colour is one of the grey set's, changed.
     sub waveBanner(ubyte shade) {
+        text.flash(shade == 7)
         text.tint(11, 14, 10, text.GREY)
-        if shade == 7 {
-            video.ppuPoke($3f, $0d, $28)
-        } else {
-            video.ppuPoke($3f, $0d, $18)
-        }
         text.at(11, 12, "WAVE")
         text.digits(16, 12, game.wave, 5)
         text.at(11, 15, "GET READY")

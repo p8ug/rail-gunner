@@ -557,13 +557,13 @@ game {
             jsr p8b_game.p8s_restoreCell
             ; (a machine whose video block draws the drones erases those that
             ; moved itself, but for the Life modes, whose cells are under them)
-            .if p8b_video.p8c_DRAWS_DRONES
+            .if p8b_video.p8c_DRAWS_DRONES != 0
             lda p8b_game.p8v_fieldMode
             beq _dronesKept
             .endif
             #p8b_gamemacros.eraseSlots p8b_game.p8v_hp, p8b_game.p8v_ex, p8b_game.p8v_ey, p8b_game.p8v_droneLimit, p8b_game.p8s_restoreCell
         _dronesKept
-            .if !p8b_video.p8c_SHOTS_ARE_SPRITES
+            .if p8b_video.p8c_SHOTS_ARE_SPRITES == 0
             #p8b_gamemacros.eraseSlots p8b_game.p8v_sx, p8b_game.p8v_sx, p8b_game.p8v_sy,  #p8b_game.p8c_PULSES, p8b_game.p8s_restoreCell
             #p8b_gamemacros.eraseSlots p8b_game.p8v_bx, p8b_game.p8v_bx, p8b_game.p8v_by,  #p8b_game.p8c_BOLTS, p8b_game.p8s_restoreCell
             .endif

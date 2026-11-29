@@ -1,6 +1,8 @@
-; Text for the NES version: strings, numbers and tiles at a column and a row
-; of the PPU's 32 by 30, through the video block.
+; Text for the NES version, and the SNES's, which is built with this file:
+; strings, numbers and tiles at a column and a row of a picture of 32 by 30
+; tiles, through the video block (textAt, textOut, print, textArt, tint, flash).
 ;
+; On the NES:
 ; A character has the colour of its two by two tiles (the PPU has no colour
 ; for a single tile): tint() chooses one of four for the tiles under a
 ; stretch of a row, which is that row and the one it is paired with (0 and
@@ -21,8 +23,8 @@ text {
     const ubyte GREY = 3
     ; a tile of the arena in one of its colours: tile()
     const ubyte ART_WHITE = 0
-    const ubyte ART_GREEN = 32
-    const ubyte ART_ORANGE = 64
+    const ubyte ART_GREEN = 1
+    const ubyte ART_ORANGE = 2
 
     ubyte[10] number
     ubyte[10] scoreDigits
@@ -124,24 +126,18 @@ text {
     ; One of the arena's tiles (video.SHIP ...) in one of its colours.
     sub tile(ubyte column, ubyte row, ubyte picture, ubyte colour) {
         video.textAt(column, row)
-        video.textOut(picture + 1 + colour)
+        video.textArt(picture, colour)
     }
 
     ; The colour of the text in width columns from a column, in a row and
     ; the row that is paired with it.
     sub tint(ubyte column, ubyte row, ubyte width, ubyte colour) {
-        ubyte pair
-        for pair in column / 2 to (column + width - 1) / 2 {
-            ubyte index = (row / 4) * 8 + pair / 2
-            ubyte shift = 0
-            if row & 2 != 0 {
-                shift = 4
-            }
-            if pair & 1 != 0 {
-                shift += 2
-            }
-            video.attrs[index] = (video.attrs[index] & ((3 << shift) ^ 255)) | (colour << shift)
-            video.ppuPoke($23, $c0 + index, video.attrs[index])
-        }
+        video.tint(column, row, width, colour)
+    }
+
+    ; The grey text is yellow (bright) or a dim yellow from now on, until
+    ; the next page: for a line that flashes.
+    sub flash(bool bright) {
+        video.flash(bright)
     }
 }

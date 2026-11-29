@@ -52,6 +52,13 @@
 #     is not part of `all`.  proto/nes/README.md says how it is measured;
 #     build/nth is the NES without a window that tools/nes/ runs it in.
 #
+# snes:
+#     build/snes/rail_gunner.sfc: the version for the SNES, which is being
+#     made too.  It needs a p8c that has the snes target (p8p8 after 0.7.1),
+#     and is not part of `all`.  It is built with src/nes behind src/snes: the
+#     pages of text and the HUD are the NES version's files.
+#     tools/snes/snes.py runs it in MAME without a window.
+#
 # clean:
 #     removes everything in `build/`
 
@@ -74,11 +81,13 @@ PCC=p8c
 PCCARGSCX16=-srcdirs src:src/cx16 -asmlist -target cx16
 PCCARGSGTC=-meminfo -srcdirs src:src/gametank -asmlist -target gametank
 PCCARGSNES=-meminfo -srcdirs src:src/nes -asmlist -target nesmmc1
+PCCARGSSNES=-meminfo -srcdirs src:src/snes:src/nes -asmlist -target snes
 
 CX16PRG	= build/cx16/rail_gunner.prg
 GTROM	= build/gametank/rail_gunner.gtr
 GTDEBUG	= build/gametank-debug/rail_gunner.gtr
 NESROM	= build/nes/rail_gunner.nes
+SNESROM	= build/snes/rail_gunner.sfc
 PROGS	= $(CX16PRG) $(GTROM)
 SRCS	= src/rail_gunner.p8
 COMMON	= $(SRCS) src/game.p8 src/scores.p8 src/controls.p8 src/life_field.p8
@@ -88,11 +97,11 @@ GTSRCS	= $(COMMON) $(wildcard src/gametank/*.*)
 GTH	= build/gth
 CXX	?= c++
 
-.PHONY:	all check test clean run cx16 assets debug nes
+.PHONY:	all check test clean run cx16 assets debug nes snes
 
 all: $(PROGS)
 
-build/cx16 build/gametank build/gametank-debug build/nes:
+build/cx16 build/gametank build/gametank-debug build/nes build/snes:
 	$(MD) $@
 
 $(CX16PRG): $(CX16SRCS) | build/cx16
@@ -116,6 +125,13 @@ nes:	$(NESROM)
 $(NESROM): $(COMMON) $(wildcard src/nes/*) | build/nes
 	@python3 tools/nes/check_library.py $(PCC)
 	$(PCC) $(PCCARGSNES) -out build/nes $(SRCS)
+
+snes:	$(SNESROM)
+
+# The SNES version: its own directory first, then the NES version's, whose
+# pages.p8, screens_platform.p8, text.p8 and music_platform.p8 it shares.
+$(SNESROM): $(COMMON) $(wildcard src/snes/*) $(wildcard src/nes/*) | build/snes
+	$(PCC) $(PCCARGSSNES) -out build/snes $(SRCS)
 
 # nth: a NES without a window, for tools/nes
 build/nth: tools/nes/nth.cpp tools/gametank/mos6502/mos6502.cpp | build/nes

@@ -63,6 +63,34 @@ python3 tools/nes/hear.py                      # the notes played against the MI
 
 [docs/NES-Version.md](docs/NES-Version.md) lists what differs from the X16 version in play. [proto/nes/README.md](proto/nes/README.md) has how it draws and what was measured.
 
+## SNES
+
+A version for the SNES is being made on the same game code. It is not part of `make` or of a release.
+
+```sh
+make snes         # build/snes/rail_gunner.sfc
+```
+
+It needs a p8p8 after 0.7.1, one with the `snes` target. The image is a 32 KB cartridge ("LoROM") with 2 KB of RAM and a battery for the high scores; it runs in a SNES emulator and from a flash cartridge.
+
+It is built with the NES version's directory behind its own (`-srcdirs src:src/snes:src/nes`): the pages of text, the HUD and the text routines are the NES version's files, as both pictures are 32 tiles wide. What differs from the NES version:
+
+- The picture is 28 rows of tiles, the game's rows 1 to 28: the HUD's two lines are the first and the last.
+- Everything is tiles of the background, the ship and the shots too, in the X16's sixteen colours, with the X16's grid of lines under the arena.
+- The sound chip has eight voices, so an effect takes nothing from the song but the drums' noise.
+- It plays at full speed: 99% or more of the frames have a tick in every mode at waves 20 and 40 (measured in MAME).
+- Fire is B, A or Y.
+
+`src/snes/sound_data.p8` is checked in; `python3 tools/snes/make_sound.py` makes it again (it uses `tools/nes/make_sound.py`, which reads mido from the wheel in `tools/python`).
+
+There is no automatic test. The tools run the image in MAME without a window; they need `mame` and MAME's ROM of the sound chip, `snes/spc700.rom`, in the directory that `SNES_ROMS` names:
+
+```sh
+python3 tools/snes/snes.py shot build/snes/title.png     # a picture of a page
+python3 tools/snes/snes.py speed --wave 20 --mode 3      # the speed of a game
+python3 tools/snes/hear.py                               # MAME's recording of the sound against the MIDI
+```
+
 ## Tests
 
 `make test` builds both versions, builds `build/gth` from `tools/gametank/gth.cpp` with the C++ compiler (`CXX`, by default `c++`), and runs `tests/gametank_test.py`: the GameTank image runs in `gth`, a GameTank without a window, and what the test finds is compared with `tests/expected/gametank.txt`. It needs Python 3 and takes about 20 seconds. The X16 version is only built.

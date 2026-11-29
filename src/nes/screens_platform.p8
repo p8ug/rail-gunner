@@ -1,4 +1,5 @@
-; Rail Gunner screens for the NES: 32 by 30 tiles, of which a television
+; Rail Gunner screens for the NES, and for the SNES, which is built with
+; this file: 32 by 30 tiles, of which a television
 ; shows 28 columns and 28 rows for certain.
 ;
 ; The pages of text are in the pages block, in another bank of the cartridge
@@ -126,6 +127,7 @@ screens {
     ; A sign over the arena as it stands: the game draws the arena anew
     ; afterwards.
     sub paused() {
+        video.sign(11, 13, 10, 3)
         text.at(11, 13, "          ")
         text.at(11, 14, "  PAUSED  ")
         text.at(11, 15, "          ")

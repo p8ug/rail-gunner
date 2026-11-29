@@ -1122,6 +1122,46 @@ _list       ldx  p8v_textUsed
         }}
     }
 
+    ; A sign of text is about to be drawn over the arena, in these columns
+    ; and rows of the picture: nothing to do here, where text takes the
+    ; place of what was there.
+    sub sign(ubyte column, ubyte row, ubyte width, ubyte height) {
+    }
+
+    ; One of the arena's tiles (SHIP ...) in one of text.p8's three colours
+    ; for them (0 white, 1 green, 2 orange), where textAt() said.
+    sub textArt(ubyte picture, ubyte colour) {
+        textOut(picture + 1 + colour * 32)
+    }
+
+    ; The colour (0 to 3: text.p8) of the text in width columns from a
+    ; column, in a row and the row that is paired with it.
+    sub tint(ubyte column, ubyte row, ubyte width, ubyte colour) {
+        ubyte pair
+        for pair in column / 2 to (column + width - 1) / 2 {
+            ubyte index = (row / 4) * 8 + pair / 2
+            ubyte shift = 0
+            if row & 2 != 0 {
+                shift = 4
+            }
+            if pair & 1 != 0 {
+                shift += 2
+            }
+            attrs[index] = (attrs[index] & ((3 << shift) ^ 255)) | (colour << shift)
+            ppuPoke($23, $c0 + index, attrs[index])
+        }
+    }
+
+    ; The grey text's colour: yellow, or a dim yellow.  blackout() makes it
+    ; grey again.
+    sub flash(bool bright) {
+        if bright {
+            ppuPoke($3f, $0d, $28)
+        } else {
+            ppuPoke($3f, $0d, $18)
+        }
+    }
+
     ; ---------------------------------------------------------------- blasts
     ; As in the GameTank version: a blast is in its three by three cells for
     ; ten ticks, and the blasts themselves are kept.  Here it is a ball with

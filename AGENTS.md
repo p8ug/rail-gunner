@@ -26,8 +26,9 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
 - This project is Rail Gunner, a game written in the Prog8 programming
   language for two machines: the Commander X16 (`-target cx16`) and the
   GameTank (`-target gametank`).  `README.md` describes the game.
-  A third version, for the NES with the MMC1 (`-target nesmmc1`), is being
-  made: see "The NES version" below.
+  Two more versions are being made: for the NES with the MMC1
+  (`-target nesmmc1`) and for the SNES (`-target snes`).  See "The NES
+  version" and "The SNES version" below.
 - Use upstream p8p8 0.7.0 (`p8c`) and 64tass for the two-target build
   and releases. The bundled p8p8 0.6.0 in `build.sh` and `build.cmd`
   supports the offline X16 build. GameTank uses p8p8's `gametank` target and
@@ -63,7 +64,7 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
 - Target specific (non-portable) code goes in the target's directory,
   `src/cx16/` or `src/gametank/`, in a file named after the module with
   `_platform.p8` appended, e.g. `src/cx16/input_platform.p8` imported with
-  `%import input_platform`.  Both directories (and `src/nes/`) have the same set: `video`,
+  `%import input_platform`.  Both directories (and `src/nes/`; `src/snes/` with `src/nes/` behind it) have the same set: `video`,
   `screens`, `input`, `audio`, `music`, `storage` and `target`.  A routine
   that the game calls has to be in both, with the same parameters.
 - `-srcdirs` always includes `src` plus only the current target's
@@ -71,7 +72,7 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
   `-srcdirs src:src/cx16` with `-target cx16`, `-srcdirs src:src/gametank`
   with `-target gametank`.
 - A change to `src/game.p8` or `src/scores.p8` changes both versions (and
-  the NES version: `make nes`): build and check both.  Assembly there names the virtual registers
+  the NES and SNES versions: `make nes snes`): build and check both.  Assembly there names the virtual registers
   (`cx16.r0L`), never their addresses, which differ between the machines.
 - On the GameTank the game is in a bank of the cartridge
   (`src/gametank/target_platform.p8` says what is where).  Read
@@ -112,6 +113,35 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
   game's drones) and `python3 tools/nes/hear.py` (the music against the
   MIDI).  `tools/nes/page.py` makes a picture of a page.  These are not
   part of `make test`.
+
+## The SNES version
+
+- `make snes` builds `build/snes/rail_gunner.sfc` from `src/snes/`.  It is
+  not part of `make`, `make check` or `make test`, and no release has it.
+  It needs a p8p8 after 0.7.1 that has the `snes` target.
+- Read `.context/snes_sdk.md` before changing it.
+- It is built with **two** directories: `-srcdirs src:src/snes:src/nes`.
+  What `src/snes/` does not have is the NES version's: `pages.p8`,
+  `screens_platform.p8`, `text.p8` and `music_platform.p8`, since both
+  pictures are 32 tiles wide and the arena is 30 columns on both.  So a
+  change to one of those four changes both versions: build both, and look
+  at both (`tools/nes/page.py`, `tools/snes/snes.py shot`).  They reach
+  the machine only through the video block: `textAt`, `textOut`, `print`,
+  `textArt`, `tint`, `flash`, `sign`, which both video blocks have.
+- `src/snes/` has `video`, `input`, `audio`, `storage`, `target` and
+  `sound_data.p8` (made by `tools/snes/make_sound.py`; do not edit it).
+  Everything is in the main bank of 32 KB (`-meminfo`); no overlays yet.
+- The game draws everything itself, as on the X16: `video.DRAWS_DRONES`
+  and `video.SHOTS_ARE_SPRITES` are false.  A cell is a word in the
+  library's copy of layer 1's map; the copy goes to the screen when a tick
+  or a page is complete (`video.shows()`).  The program is ROM: no array
+  with values is written to, no code changes itself.
+- There is no automatic test.  `tools/snes/snes.py` runs the image in
+  MAME without a window (`mame`, and MAME's `snes/spc700.rom` in the
+  directory that `SNES_ROMS` names): `snes.py shot FILE.png` for a
+  picture, `snes.py speed --wave 20` for the speed of a game.
+  `tools/snes/hear.py` compares MAME's recording of the sound with the
+  MIDI.  Measure after a change to anything that runs every tick.
 
 ## Things to keep working
 
@@ -167,6 +197,7 @@ already cover.
 | `versions.md`         |partial|Prog8 compiler versions and their features|
 | `gametank_sdk.md`     |complete|GameTank game development: the SDK routines of the `gametank` target, with examples|
 | `nes_sdk.md`          |complete|NES game development with the `nes` and `nesmmc1` targets: the PPU, the vertical blank, banks, the save page|
+| `snes_sdk.md`         |complete|SNES game development with the `snes` target: layers, the draw queue and the maps in RAM, sprites, sound, saves, banks|
 | `life_and_releases.md` |current|Life simulation and rendering constraints, two-platform validation, and release packaging|
 
 Only look in `.context/versions.md` if there is a possible compiler bug.
@@ -174,6 +205,8 @@ Only look in `.context/versions.md` if there is a possible compiler bug.
 Read `.context/gametank_sdk.md` before writing or changing a GameTank program.
 
 Read `.context/nes_sdk.md` before writing or changing the NES version.
+
+Read `.context/snes_sdk.md` before writing or changing the SNES version.
 
 ### Finding context
 - When grepping in `.prog8-reference` add `--include=*.p8` to limit the
