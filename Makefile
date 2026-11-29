@@ -48,13 +48,13 @@
 # nes:
 #     build/nes/rail_gunner.nes: the version for the NES with the MMC1, which
 #     is being made (the arena in 30 columns).  It needs a p8c that has the
-#     nesmmc1 target with nes.on_vblank and nes.save (p8p8 after 0.7.1), and
+#     nesmmc1 target with nes.on_vblank and nes.save (p8p8 0.8.0 or later), and
 #     is not part of `all`.  proto/nes/README.md says how it is measured;
 #     build/nth is the NES without a window that tools/nes/ runs it in.
 #
 # snes:
 #     build/snes/rail_gunner.sfc: the version for the SNES, which is being
-#     made too.  It needs a p8c that has the snes target (p8p8 after 0.7.1),
+#     made too.  It needs a p8c that has the snes target (p8p8 0.8.0 or later),
 #     and is not part of `all`.  It is built with src/nes behind src/snes: the
 #     pages of text and the HUD are the NES version's files.
 #     tools/snes/snes.py runs it in MAME without a window.
@@ -133,7 +133,7 @@ $(GTDEBUG): $(GTSRCS) src/gametank/debug/dbg.p8 | build/gametank-debug
 
 nes:	$(NESROM)
 
-# The NES version needs p8p8's nes.on_vblank and nes.save (after 0.7.1).
+# The NES version needs p8p8's nes.on_vblank and nes.save (0.8.0 or later).
 $(NESROM): $(COMMON) $(wildcard src/nes/*) | build/nes
 	@python3 tools/check_library.py nes $(PCC)
 	$(PCC) $(PCCARGSNES) -out build/nes $(SRCS)

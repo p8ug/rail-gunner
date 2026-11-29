@@ -7,8 +7,8 @@
 .nes: the iNES header says MMC1, 256 KB of program, no picture ROM and a
 battery, the file is that long, and the reset vector is in the last bank.
 .sfc: the file is 32 KB or 256 KB, the header in the ROM says LoROM, fast,
-with RAM and a battery, its checksum is the file's, and the reset vector is
-in the ROM.  It prints a line and fails when one of these is not so.
+with RAM and a battery, names the cartridge RAIL GUNNER, its checksum is
+the file's, and the reset vector is in the ROM.  It prints a line and fails when one of these is not so.
 """
 import sys
 from pathlib import Path
@@ -48,6 +48,8 @@ def snes(data):
     complement = int.from_bytes(header[0x1c:0x1e], "little")
     if check ^ complement != 0xffff or sum(data) & 0xffff != check:
         wrong.append("the header's checksum is not the file's")
+    if header[:21].decode("ascii", "replace").rstrip() != "RAIL GUNNER":
+        wrong.append("the cartridge's name is '%s'" % header[:21].decode("ascii", "replace").rstrip())
     reset = int.from_bytes(header[0x3c:0x3e], "little")
     if reset < 0x8000:
         wrong.append("the reset vector is $%04x, not in the ROM" % reset)

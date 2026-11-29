@@ -5,8 +5,8 @@
 
 The NES version uses nes.on_vblank and nes.save, the SNES version the snes
 target with snes.map_changed, snes.font and the snessave module: all of
-them p8p8 has after 0.7.1.  The version's number does not say (a build
-between releases has the old one), so this looks in the library that p8c
+them p8p8 has from 0.8.0 on.  A build between releases has the number of
+the one before, so this looks in the library that p8c
 names, or that its -lib argument does.  It fails with a line that says what
 is missing; `make nes` and `make snes` run it first, and CI asks it whether
 the two can be built at all.

@@ -29,9 +29,10 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
   Two more versions are being made: for the NES with the MMC1
   (`-target nesmmc1`) and for the SNES (`-target snes`).  See "The NES
   version" and "The SNES version" below.
-- Use upstream p8p8 0.7.0 (`p8c`) and 64tass for the two-target build
-  and releases; a newer p8p8 builds them too, and the NES and SNES
-  versions need one (their sections say which). The bundled p8p8 0.6.0 in `build.sh` and `build.cmd`
+- Use upstream p8p8 0.8.0 (`p8c`) and 64tass for all four versions and
+  for releases: it is what CI downloads (`tools/ci/build.sh`).  The X16
+  and the GameTank version build with 0.7.0 too; the NES and the SNES
+  version need 0.8.0. The bundled p8p8 0.6.0 in `build.sh` and `build.cmd`
   supports the offline X16 build. GameTank uses p8p8's `gametank` target and
   overlays. Use `prog8c -libsearch` and the reference files to look up the
   Prog8 standard library.
@@ -86,7 +87,7 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
 
 - `make nes` builds `build/nes/rail_gunner.nes` from `src/nes/`.  It is not
   part of `make`, `make check` or `make test`, and no release has it.  It
-  needs a p8p8 after 0.7.1 that has `nes.on_vblank` and `nes.save`
+  needs p8p8 0.8.0 or later, which has `nes.on_vblank` and `nes.save`
   (`tools/check_library.py` looks, and `make nes` stops without them).
 - `make test-nes` runs its tests: see "Testing" below.  Run it after a
   change to `src/nes/`, `src/game.p8`, `src/scores.p8` or
@@ -123,7 +124,7 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
 
 - `make snes` builds `build/snes/rail_gunner.sfc` from `src/snes/`.  It is
   not part of `make`, `make check` or `make test`, and no release has it.
-  It needs a p8p8 after 0.7.1 that has the `snes` target, with
+  It needs p8p8 0.8.0 or later, which has the `snes` target, with
   `snes.map_changed`, `snes.font` and the `snessave` module.
 - Read `.context/snes_sdk.md` before changing it.
 - It is built with **two** directories: `-srcdirs src:src/snes:src/nes`.

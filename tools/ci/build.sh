@@ -7,8 +7,8 @@
 # It downloads the p8p8 release that is named here, builds and tests the
 # Commander X16 and the GameTank version with it, and checks the offline X16
 # build against that.  The NES and the SNES version are built and tested when
-# that p8p8 can build them (tools/check_library.py): until then a warning
-# says that they were left out.
+# that p8p8 can build them (tools/check_library.py: 0.8.0 is the first that
+# can); with an older one a warning says that they were left out.
 #
 # CI has no emulator and no ROM of a console.  The GameTank and the NES
 # version run in this repository's own harnesses (gth, nth), which the C++
@@ -19,8 +19,8 @@
 # To move to another p8p8: its version and the SHA-256 of its Linux archive.
 set -eu
 
-P8P8_VERSION=0.7.0
-P8P8_SHA256=61318a6a6214abd4ba27481d85a0d06cfbc7e9a1f9de84cc7cb9dde5f45a9488
+P8P8_VERSION=0.8.0
+P8P8_SHA256=b56f04c6881e7046d5f54feb0059d5bef6f0f747df6c97bb558c9b0ba980e4b9
 
 upstream="${RUNNER_TEMP:-/tmp}/p8p8"
 mkdir -p "$upstream"
