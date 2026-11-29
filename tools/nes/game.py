@@ -26,6 +26,7 @@ STEERING = [A, A | LEFT, A, A | RIGHT, A | UP, A | RIGHT, A | DOWN, A | LEFT]   
 BOOT = 60               # frames until the title page waits
 INTRO = 80              # from the button to play, past the wave's banner
 STEP = 150
+PLAY_BANK = ("game", "lifeField", "screens")     # the blocks of the bank that is in the window during play
 
 
 def main():
@@ -36,6 +37,7 @@ def main():
     parser.add_argument("--seconds", type=int, default=60)
     parser.add_argument("--sprites", action="store_true")
     parser.add_argument("--budget", type=int, help="the longest list for a vertical blank, bytes (100)")
+    parser.add_argument("--step", type=int, default=STEP, help="frames between changes of the steering (150)")
     parser.add_argument("--shot")
     parser.add_argument("--routines", action="store_true")
     args = parser.parse_args()
@@ -57,9 +59,9 @@ def main():
     script += ["%d pad %x" % (BOOT + 1, A), "%d pad 0" % (BOOT + 4)]
     play = BOOT + 4 + INTRO
     frames = args.seconds * 60
-    for n in range(frames // STEP):
-        script.append("%d pad %x" % (play + n * STEP, STEERING[n % len(STEERING)]))
-        poke(play + n * STEP, "game.ships", 3)      # the game does not end: a lost ship begins the wave again
+    for n in range(frames // args.step):
+        script.append("%d pad %x" % (play + n * args.step, STEERING[n % len(STEERING)]))
+        poke(play + n * args.step, "game.ships", 3)      # the game does not end: a lost ship begins the wave again
     (out / "nth.script").write_text("\n".join(script) + "\n")
 
     watch = ["game.phase", "video.streamUsed", "video.starved", "video.hooked", "game.ships",
@@ -96,6 +98,8 @@ def main():
     print("  writes after the blank's end: %d" % sum(row[5] for row in log))
     print("  the list's bytes: %s; ticks that left cells for the next: %d of %d" % (spread(used), starved, len(used)))
 
+    labels = [(address, name) for address, name in labels
+              if address >= 0xc000 or name.split(".")[0] in PLAY_BANK]
     cycles, calls = collections.Counter(), {}
     starts = [address for address, _ in labels]
     for line in open(out / "nth.profile"):
@@ -113,7 +117,8 @@ def main():
         if name not in waits:
             blocks[name.split(".")[0]] += spent
     print("  cycles a tick by block: " + ", ".join("%s %.0f" % (name, spent / every) for name, spent in blocks.most_common(8)))
-    for name in ["video.cell", "video.background", "video.sweep", "video.flushCells", "video.drawBlasts", "blank.write"]:
+    for name in ["video.cell", "video.background", "video.sweep", "video.flushCells", "video.drawBlasts", "blank.write",
+                 "screens.drawHud", "screens.drawAmmo", "text.score", "text.digits", "video.textOut"]:
         if name in cycles:
             print("    %-18s %6.0f a tick, %5.1f calls a tick, %5.0f a call" % (
                 name, cycles[name] / every, calls.get(name, 0) / every, cycles[name] / max(1, calls.get(name, 1))))

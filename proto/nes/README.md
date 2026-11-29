@@ -255,9 +255,56 @@ What this says:
    is in the shared code, so the GameTank's game has it too: its arrays
    are in its bank now, and nothing of them is handed to another bank.
 
-Not in these numbers: sound and music (the calls are made and do nothing),
-the HUD and the pages.  Nothing here has run on a console or in another
-emulator, and nobody has played it.
+Not in the numbers above: sound and music (the calls are made and do
+nothing), the HUD and the pages.  Nothing here has run on a console, and
+nobody has played the 30 columns' rules for long.
+
+## With the HUD and the pages
+
+`src/nes/screens_platform.p8` (the HUD), `src/nes/pages.p8` (the pages, in a
+bank of their own) and `src/nes/text.p8`.  Text is the library's font, tiles
+0 to 127, which the target loads anyway.  It goes to the PPU through a
+second list that the vertical blank writes before the cells' list, and that
+counts against the same 100 bytes; a character that is on the screen already
+is not sent, so drawing a line again costs nothing.  A page is drawn with
+the picture off.  Colour is by the PPU's two by two tiles: labels blue,
+numbers white, values yellow, help grey.
+
+```
+python3 tools/nes/page.py build/nes/title.png                      # a picture of a page
+python3 tools/nes/page.py build/nes/play.png --frames 500 --press 61:80,64:00
+```
+
+Percent of full speed, as above:
+
+| | stock library | stock, sprites | with the hook | hook, sprites |
+|---|---|---|---|---|
+| classic, wave 1 | 96 | 97 | 100 | 100 |
+| classic, wave 6 | 72 | 76 | 92 | 97 |
+| classic, wave 12 | 63 | 60 | 81 | 88 |
+| classic, wave 20 | 54 | 53 | 80 | 78 |
+| classic, wave 40 | 58 | 53 | 71 | 73 |
+| Conway Life, wave 20 | 62 | 63 | 87 | 95 |
+| HighLife, wave 20 | 61 | 71 | 86 | 90 |
+| rule 30, wave 20 | 60 | 66 | 70 | 82 |
+| rule 110, wave 20 | 53 | 58 | 73 | 78 |
+
+- **The HUD is 100 to 150 cycles a tick**, half a percent of a frame.  The
+  score was 2,700 cycles each time it changed when it was divided into its
+  digits; now the digits that are shown are counted up by what was won
+  (`text.scoreAdd()`), and a number is drawn only when it is another one.
+- **What a run says is good to seven points or so.**  With the steering
+  changed every 110, 130, 150, 170 and 190 frames, wave 12 with the hook was
+  78 to 87 (mean 81) and wave 20 was 68 to 80 (mean 74).  The same five
+  with a HUD that is never drawn again: 76 to 91 (mean 84) and 68 to 75
+  (mean 71).  So the HUD is within what the runs differ by, and the table
+  above is not to be read to the point.
+- No write to the PPU after the blank's end in the 36 runs, nor on the
+  pages; the cells' list was 96 bytes at most.
+- The game's bank is 13.1 KB of 16 KB, the pages' 3.0 KB, the main program
+  8.1 KB of 15.6 KB.
+- A save fails (there is no battery RAM yet), and the page after a new high
+  score says so.
 
 ## For p8p8's NES library
 

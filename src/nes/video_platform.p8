@@ -1,5 +1,6 @@
-; Rail Gunner video for the NES: the arena.  (The pages of text and the HUD
-; are not here yet: src/nes/screens_platform.p8.)
+; Rail Gunner video for the NES: the arena, and how text gets to the screen
+; (the pages and the HUD themselves are src/nes/screens_platform.p8 and
+; src/nes/pages.p8).
 ;
 ; The game draws on a grid of cells, erases everything that moves and draws
 ; it again, every tick (src/gametank/video_platform.p8 has the same
@@ -29,6 +30,17 @@
 ; library whose vertical blank calls a routine of the program's
 ; (tools/nes/hook_library.py), the blank writes the list whenever one is
 ; ready, and a tick takes the time it takes.
+;
+; Text is tiles too: the library's font is tiles 0 to 127, a character's
+; code its tile.  textAt(), textOut() and print() put characters in the map
+; as they are (a page of text has no arena under it; the HUD's two rows are
+; outside the arena) and send only those that are not there already, so
+; that drawing a line again costs nothing.  While the picture is off
+; (`dark`, from blackout() to the next present() or showGrid()) they go to
+; the PPU at once; otherwise into `textList`, which the vertical blank
+; writes before the cells' list and which counts against the same budget.
+; A character's colour is that of its two by two tiles: ppuPoke() writes the
+; PPU's table of those, and anything else.
 ;
 ; `sprites`, when set, shows the ship, the pulses and the bolts as sprites:
 ; they are the cells that move every tick, and a sprite costs neither the
@@ -94,6 +106,11 @@ video {
     ubyte @shared ready             ; the list is complete, and not written yet
     ubyte @shared lastFrame
     ubyte @shared runNext, dirtyAt, column
+    const ubyte TEXTMAX = 96        ; the text's list is sent when it is this long
+    ubyte @shared dark              ; the picture is off: what is drawn goes to the PPU at once
+    ubyte @shared textUsed, textRun, textLo, textHi, textRecord, textCh, textIndex
+    ubyte @shared pokeHi, pokeLo, pokeValue
+    ubyte[64] attrs                 ; the PPU's table of colour sets, as it is
 
     ; the X16 version's tiles 128 to 156, a bit for a pixel
     ubyte[240] art = [
@@ -128,8 +145,11 @@ video {
         $00,$7e,$42,$5a,$7e,$5a,$42,$7e,
         $00,$18,$18,$7e,$7e,$18,$18,$00
     ]
-    ; black, white, green, orange: for the background and for the sprites
+    ; black, white, green, orange: for the background and for the sprites.
+    ; The background's other three sets have another colour where white is:
+    ; blue, yellow and grey, for text.
     ubyte[4] colours = [$0f, $30, $2a, $27]
+    ubyte[16] setColours = [$0f, $30, $2a, $27,  $0f, $21, $2a, $27,  $0f, $28, $2a, $27,  $0f, $10, $2a, $27]
 
     %asm {{
 map         = $0400
@@ -139,6 +159,7 @@ rowDirty    .fill 30                ; not 0: that row of the PPU has such bits
 erasedLo    .fill 256               ; the cells that are marked as erased: where in the map
 erasedHi    .fill 256
 stream      .fill 256               ; what the vertical blank writes: see write()
+textList    .fill 128               ; and before it: high, low, count, then that many bytes; 0 ends it
             .send BSS
     }}
 
@@ -168,10 +189,7 @@ stream      .fill 256               ; what the vertical blank writes: see write(
                 }
             }
         }
-        nes.vram_address($3f00)
-        for n in 0 to 15 {
-            nes.PPUDATA = colours[n & 3]
-        }
+        nes.vram_address($3f10)
         for n in 1 to 4 {               ; a sprite is one colour: its set says which
             nes.PPUDATA = colours[0]
             nes.PPUDATA = colours[n & 3]
@@ -219,13 +237,32 @@ _probe      lda  #1
 
     ; ---------------------------------------------------------------- pages
 
-    ; A black page: the map and the PPU's table empty.  The picture is off
-    ; until the next write().
+    ; A black page: the map and the PPU's table empty, the colours as they
+    ; were at the start.  The picture is off until present() or showGrid().
     sub blackout() {
         %asm {{
             jsr  p8s_vsync.waitReady
             lda  #0
             sta  $2001
+            bit  $2002
+            lda  #$3f
+            sta  $2006
+            lda  #0
+            sta  $2006
+            tax
+-           lda  p8v_setColours,x
+            sta  $2007
+            inx
+            cpx  #16
+            bne  -
+            lda  #0
+            ldx  #63
+-           sta  p8v_attrs,x
+            dex
+            bpl  -
+            sta  p8v_textUsed
+            sta  p8v_textRun
+            sta  textList
             tax
 -           sta  map,x
             sta  map+256,x
@@ -258,7 +295,8 @@ _probe      lda  #1
             bne  -
             sta  stream
             jsr  hideSprites
-            inc  p8v_ready
+            lda  #1
+            sta  p8v_dark
             rts
 
 hideSprites lda  #$ff
@@ -297,6 +335,8 @@ hideSprites lda  #$ff
             jsr  p8s_sweep
             lda  #0
             sta  $2001
+            sta  p8v_textRun
+            sta  p8v_dark
             ldx  #4*30+30-1
 -           sta  dirty,x
             dex
@@ -604,7 +644,11 @@ _done       rts
             lda  p8v_budgetMax
             sec
             sbc  #p8c_NEEDED
-            sta  p8v_budget             ; the list's length at which no more is begun
+            sec
+            sbc  p8v_textUsed           ; the text of this tick is in the same blank
+            bcs  +
+            lda  #0
++           sta  p8v_budget             ; the list's length at which no more is begun
             lda  #0
             sta  p8v_starved
             tax                         ; X: where the list is filled
@@ -723,7 +767,16 @@ waitReady   lda  p8v_hooked             ; (here, so that the loops that wait are
     ; over, and this waits for the next.
     asmsub present() clobbers(A, X, Y) {
         %asm {{
-            lda  p8v_hooked
+            lda  p8v_dark               ; a page that was drawn with the picture off: on with it
+            beq  +
+            lda  #0
+            sta  p8v_dark
+            beq  _send
++           lda  p8v_textUsed
+            beq  +
+_send       lda  #1
+            sta  p8v_ready
++           lda  p8v_hooked
             bne  +
             lda  p8v_ready
             beq  +
@@ -743,6 +796,163 @@ _now        jmp  p8b_blank.p8s_write
             beq  -
             lda  nes.frames_lo
             sta  p8v_lastFrame
+            rts
+        }}
+    }
+
+    ; ---------------------------------------------------------------- text
+
+    ; Where the next character goes: a column and a row of the PPU.
+    asmsub textAt(ubyte column @X, ubyte row @Y) clobbers(A, X, Y) {
+        %asm {{
+            stx  p8v_textLo
+            sty  p8v_textHi
+            jsr  p8s_vsync.waitReady
+            ldy  p8v_textHi
+            lda  rowLo,y
+            clc
+            adc  p8v_textLo
+            sta  p8v_textLo
+            lda  rowHi,y
+            sta  p8v_textHi
+            lda  #0
+            sta  p8v_textRun
+            rts
+        }}
+    }
+
+    ; A character (or any tile) there, and on to the next column.  It is
+    ; sent to the PPU only when the map has something else.
+    asmsub textOut(ubyte character @A) clobbers(A, X, Y) {
+        %asm {{
+            sta  p8v_textCh
+            lda  p8v_textLo
+            sta  P8ZP_SCRATCH_W1
+            lda  p8v_textHi
+            sta  P8ZP_SCRATCH_W1+1
+            ldy  #0
+            lda  p8v_textCh
+            cmp  (P8ZP_SCRATCH_W1),y
+            bne  _new
+            sty  p8v_textRun
+            beq  _advance
+_new        sta  (P8ZP_SCRATCH_W1),y
+            lda  p8v_dark
+            beq  _list
+            lda  p8v_textRun
+            bne  +
+            bit  $2002
+            lda  P8ZP_SCRATCH_W1+1
+            clc
+            adc  #$1c
+            sta  $2006
+            lda  P8ZP_SCRATCH_W1
+            sta  $2006
+            inc  p8v_textRun
++           lda  p8v_textCh
+            sta  $2007
+            jmp  _advance
+_list       lda  p8v_textRun
+            beq  _open
+            ldx  p8v_textUsed
+            cpx  #p8c_TEXTMAX
+            bcc  _append
+            jsr  sendText
+_open       ldx  p8v_textUsed
+            cpx  #p8c_TEXTMAX-4
+            bcc  +
+            jsr  sendText
+            ldx  #0
++           lda  P8ZP_SCRATCH_W1+1
+            clc
+            adc  #$1c
+            sta  textList,x
+            lda  P8ZP_SCRATCH_W1
+            sta  textList+1,x
+            lda  #0
+            sta  textList+2,x
+            stx  p8v_textRecord
+            inx
+            inx
+            inx
+            lda  #1
+            sta  p8v_textRun
+_append     lda  p8v_textCh
+            sta  textList,x
+            inx
+            lda  #0
+            sta  textList,x
+            stx  p8v_textUsed
+            ldx  p8v_textRecord
+            inc  textList+2,x
+_advance    inc  p8v_textLo
+            bne  +
+            inc  p8v_textHi
++           rts
+
+; The text's list is full: the next vertical blank gets it, and the list is
+; empty again.
+sendText    lda  #1
+            sta  p8v_ready
+            jmp  p8s_vsync.waitReady
+        }}
+    }
+
+    ; A string from where textAt() said.
+    asmsub print(str message @AY) clobbers(A, X, Y) {
+        %asm {{
+            sta  P8ZP_SCRATCH_W2
+            sty  P8ZP_SCRATCH_W2+1
+            lda  #0
+            sta  p8v_textIndex
+-           ldy  p8v_textIndex
+            lda  (P8ZP_SCRATCH_W2),y
+            beq  +
+            jsr  p8s_textOut
+            inc  p8v_textIndex
+            bne  -
++           rts
+        }}
+    }
+
+    ; A byte anywhere in the PPU: a colour, or which colours tiles have.
+    asmsub ppuPoke(ubyte high @X, ubyte low @Y, ubyte value @A) clobbers(A, X, Y) {
+        %asm {{
+            sta  p8v_pokeValue
+            stx  p8v_pokeHi
+            sty  p8v_pokeLo
+            jsr  p8s_vsync.waitReady
+            lda  #0
+            sta  p8v_textRun
+            lda  p8v_dark
+            beq  _list
+            bit  $2002
+            lda  p8v_pokeHi
+            sta  $2006
+            lda  p8v_pokeLo
+            sta  $2006
+            lda  p8v_pokeValue
+            sta  $2007
+            rts
+_list       ldx  p8v_textUsed
+            cpx  #p8c_TEXTMAX-4
+            bcc  +
+            jsr  p8s_textOut.sendText
+            ldx  #0
++           lda  p8v_pokeHi
+            sta  textList,x
+            lda  p8v_pokeLo
+            sta  textList+1,x
+            lda  #1
+            sta  textList+2,x
+            lda  p8v_pokeValue
+            sta  textList+3,x
+            lda  #0
+            sta  textList+4,x
+            txa
+            clc
+            adc  #4
+            sta  p8v_textUsed
             rts
         }}
     }
@@ -873,6 +1083,25 @@ blank {
             bne  +
             rts
 +           bit  $2002
+            ldx  #0
+_record     lda  p8b_video.textList,x   ; the text first: high, low, count, bytes
+            beq  _cells
+            sta  $2006
+            lda  p8b_video.textList+1,x
+            sta  $2006
+            ldy  p8b_video.textList+2,x
+            inx
+            inx
+            inx
+-           lda  p8b_video.textList,x
+            sta  $2007
+            inx
+            dey
+            bne  -
+            beq  _record
+_cells      sta  p8b_video.textList
+            sta  p8b_video.p8v_textUsed
+            sta  p8b_video.p8v_textRun
             ldx  #0
             lda  p8b_video.stream
             beq  _done
