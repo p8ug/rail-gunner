@@ -42,10 +42,10 @@
 ; A character's colour is that of its two by two tiles: ppuPoke() writes the
 ; PPU's table of those, and anything else.
 ;
-; `sprites`, when set, shows the ship, the pulses and the bolts as sprites:
-; they are the cells that move every tick, and a sprite costs neither the
-; map nor the blank anything.  (Off as the program starts: it is here to be
-; measured.)
+; The ship, the pulses and the bolts are sprites: they are the cells that
+; move every tick, and a sprite costs neither the map nor the blank
+; anything.  (`sprites` cleared makes them cells like the rest, which is
+; there to be measured: tools/nes/game.py --cells.)
 
 video {
     %option overlay_safe
@@ -94,7 +94,7 @@ video {
     ubyte @shared budget, leftRows, streamUsed, starved
     bool buffering                  ; set by the game for a tick; not needed here
     bool @shared hooked             ; the vertical blank calls write()
-    bool @shared sprites            ; the ship, the pulses and the bolts are sprites
+    bool @shared sprites = true     ; the ship, the pulses and the bolts are sprites
     ubyte @shared fresh             ; vsync() waited: the vertical blank has just begun
     ubyte @shared putX, putY
     ubyte @shared spriteNext, spriteUsed
@@ -102,6 +102,7 @@ video {
     ubyte[BLASTS] blastY
     ubyte[BLASTS] blastLife         ; ticks left of its flash; 0 is a free place
     ubyte @shared stampLeft, stampRight, stampBottom
+    ubyte @shared stampOriginX, stampOriginY, stampRow, stampTable, stampY
     ubyte @shared blastsLive        ; how many of them flash: mostly none
     ubyte @shared ready             ; the list is complete, and not written yet
     ubyte @shared lastFrame
@@ -145,6 +146,18 @@ video {
         $00,$7e,$42,$5a,$7e,$5a,$42,$7e,
         $00,$18,$18,$7e,$7e,$18,$18,$00
     ]
+    ; A blast's own tiles, 224 to 229: its middle (two rows here: what is
+    ; lit, and what of that is orange and not white), a cloud for its
+    ; sides, and its four corners, round.
+    ubyte[56] blastArt = [
+        $3c,$7e,$ff,$ff,$ff,$ff,$7e,$3c,
+        $3c,$7e,$e7,$c3,$c3,$e7,$7e,$3c,
+        $6e,$fb,$df,$7f,$fe,$fb,$df,$76,
+        $00,$07,$1f,$3d,$3f,$77,$7f,$7f,
+        $00,$e0,$f8,$bc,$fc,$ee,$fe,$fe,
+        $7f,$7f,$77,$3f,$3d,$1f,$07,$00,
+        $fe,$fe,$ee,$fc,$bc,$f8,$e0,$00
+    ]
     ; black, white, green, orange: for the background and for the sprites.
     ; The background's other three sets have another colour where white is:
     ; blue, yellow and grey, for text.
@@ -186,6 +199,17 @@ textList    .fill 128               ; and before it: high, low, count, then that
                             nes.PPUDATA = 0
                         }
                     }
+                }
+            }
+        }
+        nes.vram_address($0e00)
+        for r in 0 to 15 {
+            nes.PPUDATA = blastArt[r]
+        }
+        for n in 2 to 6 {
+            repeat 2 {
+                for r in 0 to 7 {
+                    nes.PPUDATA = blastArt[n * 8 + r]
                 }
             }
         }
@@ -958,8 +982,10 @@ _list       ldx  p8v_textUsed
     }
 
     ; ---------------------------------------------------------------- blasts
-    ; As in the GameTank version: a blast flashes in its three by three cells
-    ; for ten ticks, and the blasts themselves are kept.
+    ; As in the GameTank version: a blast is in its three by three cells for
+    ; ten ticks, and the blasts themselves are kept.  Here it is a ball with
+    ; a white middle and round corners for six ticks, then sparks without
+    ; the corners for four: nine of one tile were a square.
 
     asmsub clearBlasts() clobbers(A, X) {
         %asm {{
@@ -994,7 +1020,7 @@ _free       lda  P8ZP_SCRATCH_B1
         }}
     }
 
-    ; Draw the cells that flash, and count the blasts down when advance.
+    ; Draw the blasts' cells, and count the blasts down when advance.
     asmsub drawBlasts(bool advance @A) clobbers(A, X, Y) {
         %asm {{
             ldx  p8v_blastsLive
@@ -1004,8 +1030,8 @@ _free       lda  P8ZP_SCRATCH_B1
             beq  _draw
             ; the blasts that are over leave empty cells; one that still
             ; lasts draws over them again below
-            lda  #0
-            sta  p8v_putCode
+            lda  #_gone-_ball
+            sta  p8v_stampTable
             ldx  #p8c_BLASTS-1
 _age        lda  p8v_blastLife,x
             beq  +
@@ -1015,23 +1041,50 @@ _age        lda  p8v_blastLife,x
             jsr  blastCells
 +           dex
             bpl  _age
-_draw       lda  #p8c_IMPACT_FLASH - 127 + 64
-            sta  p8v_putCode
+            ; the blasts that thin out first, the new ones over them: where two
+            ; meet, the ball is what is seen
+_draw       ldx  #p8c_BLASTS-1
+_old        lda  p8v_blastLife,x
+            beq  _next
+            cmp  #5
+            bcs  _next
+            ldy  #_sparks-_ball
+            cmp  #4
+            bcc  +
+            ldy  #_thins-_ball
++           sty  p8v_stampTable
+            jsr  blastCells
+_next       dex
+            bpl  _old
+            lda  #0
+            sta  p8v_stampTable
             ldx  #p8c_BLASTS-1
-_flash      lda  p8v_blastLife,x
-            beq  +
+_new        lda  p8v_blastLife,x
+            cmp  #5
+            bcc  +
             jsr  blastCells
 +           dex
-            bpl  _flash
+            bpl  _new
             rts
 
-; Put putCode in the cells of blast X, inside the arena.  Keeps X.
+; What is in a blast's nine cells, row by row: a tile less 128, or $ff for a
+; cell that is left as it is.
+_ball       .byte 98, 97, 99,  97, 96, 97,  100, 97, 101
+_thins      .byte 0, 89, 0,  89, 88, 89,  0, 89, 0      ; the tick in which the corners go
+_sparks     .byte $ff, 89, $ff,  89, 88, 89,  $ff, 89, $ff
+_gone       .byte 0, 0, 0,  0, 0, 0,  0, 0, 0
+
+; The cells of blast X, inside the arena, from the table at stampTable.
+; Keeps X.
 blastCells  txa
             pha
             lda  p8v_blastY,x
             tay
+            sec
+            sbc  #1
+            sta  p8v_stampOriginY
             clc
-            adc  #1
+            adc  #2
             cmp  #27
             bcc  +
             lda  #26
@@ -1042,8 +1095,11 @@ blastCells  txa
             ldy  #4
 +           lda  p8v_blastX,x
             tax
+            sec
+            sbc  #1
+            sta  p8v_stampOriginX
             clc
-            adc  #1
+            adc  #2
             cmp  #p8c_COLUMNS-1
             bcc  +
             lda  #p8c_COLUMNS-2
@@ -1052,9 +1108,30 @@ blastCells  txa
             bne  +
             inx
 +           stx  p8v_stampLeft
-_row        ldx  p8v_stampLeft
-_column     jsr  p8s_cell.put
-            cpx  p8v_stampRight
+_row        tya                         ; where this row's three cells are in the table
+            sec
+            sbc  p8v_stampOriginY
+            sta  p8v_stampRow
+            asl  a
+            clc
+            adc  p8v_stampRow
+            adc  p8v_stampTable
+            sta  p8v_stampRow
+            ldx  p8v_stampLeft
+_column     txa
+            sec
+            sbc  p8v_stampOriginX
+            clc
+            adc  p8v_stampRow
+            sty  p8v_stampY
+            tay
+            lda  p8s_drawBlasts._ball,y
+            ldy  p8v_stampY
+            cmp  #$ff
+            beq  +
+            sta  p8v_putCode
+            jsr  p8s_cell.put
++           cpx  p8v_stampRight
             beq  +
             inx
             bne  _column

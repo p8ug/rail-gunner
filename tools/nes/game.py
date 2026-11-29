@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """Play the NES version in nth, the NES without a window, and say how fast it ran.
 
-    python3 tools/nes/game.py [--wave N] [--mode N] [--seconds N] [--sprites]
+    python3 tools/nes/game.py [--wave N] [--mode N] [--seconds N] [--cells]
                               [--image FILE.nes] [--shot FILE.png] [--routines]
 
 As tools/gametank/gt.py speed does for the GameTank: from the title page into
 a game at that wave and mode, fire held and the ship steered about.  The
 speed is the game's ticks for the frames in which it was playing (not
 between waves).  The ships are filled up all the time, so that the game does
-not end: a lost ship begins the wave again.  --sprites sets video.sprites: the ship, the pulses and the
-bolts as sprites.  --mode: 0 classic, 1 Conway Life, 2 HighLife, 3 rule 30,
+not end: a lost ship begins the wave again.  --cells clears video.sprites: the ship, the pulses and the
+bolts as cells, not as sprites.  --mode: 0 classic, 1 Conway Life, 2 HighLife, 3 rule 30,
 4 rule 110.
 """
 import argparse
@@ -35,7 +35,7 @@ def main():
     parser.add_argument("--wave", type=int, default=1)
     parser.add_argument("--mode", type=int, default=0)
     parser.add_argument("--seconds", type=int, default=60)
-    parser.add_argument("--sprites", action="store_true")
+    parser.add_argument("--cells", action="store_true")
     parser.add_argument("--budget", type=int, help="the longest list for a vertical blank, bytes (100)")
     parser.add_argument("--step", type=int, default=STEP, help="frames between changes of the steering (150)")
     parser.add_argument("--shot")
@@ -53,7 +53,7 @@ def main():
 
     poke(BOOT, "game.selectedWave", args.wave, 2)
     poke(BOOT, "game.mode", args.mode)
-    poke(BOOT, "video.sprites", 1 if args.sprites else 0)
+    poke(BOOT, "video.sprites", 0 if args.cells else 1)
     if args.budget:
         poke(BOOT, "video.budgetMax", args.budget)
     script += ["%d pad %x" % (BOOT + 1, A), "%d pad 0" % (BOOT + 4)]
@@ -88,7 +88,7 @@ def main():
             used.append(b[7])
             starved += 1 if b[8] else 0
     print("wave %d, mode %d%s, the vertical blank %s write(): %d ticks in %d frames of play: %.1f%% of full speed" % (
-        args.wave, args.mode, ", sprites" if args.sprites else "",
+        args.wave, args.mode, ", cells" if args.cells else "",
         "calls" if log[-1][9] else "does not call", ticks, playing, 100 * ticks / max(1, playing)))
     if not ticks:
         return

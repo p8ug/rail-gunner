@@ -35,7 +35,7 @@ The game itself (`src/nes/`), with the stock library and with the hook:
 make nes
 python3 tools/nes/game.py --wave 12 --shot build/nes/shot.png
 p8c -lib build/p8p8lib -srcdirs src:src/nes -asmlist -target nesmmc1 -out build/nes-hook src/rail_gunner.p8
-python3 tools/nes/game.py --image build/nes-hook/rail_gunner.nes --wave 20 --mode 3 --sprites --routines
+python3 tools/nes/game.py --image build/nes-hook/rail_gunner.nes --wave 20 --mode 3 --routines
 ```
 
 `--pad` is what is held on the controller at the start, which chooses the
@@ -289,6 +289,8 @@ Percent of full speed, as above:
 | rule 30, wave 20 | 60 | 66 | 70 | 82 |
 | rule 110, wave 20 | 53 | 58 | 73 | 78 |
 
+- **Sprites are on as the program starts** since this table: its sprite
+  columns are the game as it is built, the others `game.py --cells`.
 - **The HUD is 100 to 150 cycles a tick**, half a percent of a frame.  The
   score was 2,700 cycles each time it changed when it was divided into its
   digits; now the digits that are shown are counted up by what was won
