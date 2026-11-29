@@ -8,3 +8,12 @@ target {
     sub boot() {
     }
 }
+
+; The cartridge's name in the header of the ROM (p8p8 0.8.0 and later take it
+; from here; before, it is the compiler's own).
+snesheader {
+    %option force_output
+    %asm {{
+title = "RAIL GUNNER"
+    }}
+}
