@@ -3,6 +3,7 @@
 
     python3 tools/nes/page.py OUT.png [--frames N] [--press FRAME:PAD,...]
                               [--poke FRAME:NAME:VALUE,...] [--image FILE.nes]
+                              [--save FILE]
 
 --press: the buttons held from a frame on, as nes.pad() gives them (hex: 80
 A, 40 B, 20 Select, 10 Start, 08 up, 04 down, 02 left, 01 right).  --poke: a
@@ -26,6 +27,7 @@ def main():
     parser.add_argument("--frames", type=int, default=120)
     parser.add_argument("--press", default="")
     parser.add_argument("--poke", default="")
+    parser.add_argument("--save", help="the file that is the cartridge's battery")
     args = parser.parse_args()
     image = Path(args.image)
     out = image.parent
@@ -40,7 +42,8 @@ def main():
     steps.sort(key=lambda step: step[0])
     (out / "page.script").write_text("".join("%d %s\n" % step for step in steps))
     subprocess.run([str(NTH), str(image), "--script", str(out / "page.script"), "--frames", str(args.frames),
-                    "--log", str(out / "page.log"), "--dump", str(out / "page.dump")], check=True)
+                    "--log", str(out / "page.log"), "--dump", str(out / "page.dump")]
+                   + (["--save", args.save] if args.save else []), check=True)
     log = [[int(v) for v in line.split()] for line in open(out / "page.log")]
     print("writes after the blank's end: %d" % sum(row[5] for row in log))
     picture((out / "page.dump").read_bytes(), args.shot)

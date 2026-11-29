@@ -17,19 +17,15 @@
 ;   by side in a row are one run, which costs the blank less than single
 ;   tiles.  It stops when the list is as long as a blank has time for; the
 ;   rows that are left keep their bits and are first in the next tick.
-; - write(), right after the vertical blank's routine, sends the list to
-;   the PPU.
+; - blank.write(), which the library calls in every vertical blank
+;   (nes.on_vblank), sends the list to the PPU when one is `ready`.  A tick
+;   that is longer than a frame so costs what it is late, not a whole frame.
 ;
-; The library's draw queue is not used (16 tiles in a frame are too few),
-; and its vertical blank is told to leave the PPU alone: nes.queue_busy
-; stays set from init() on.
-;
-; write() is called in one of two ways, and init() finds out which.  With
-; the stock library present() calls it, after waiting for a vertical blank:
-; a tick that is a little longer than a frame then takes two.  With a
-; library whose vertical blank calls a routine of the program's
-; (tools/nes/hook_library.py), the blank writes the list whenever one is
-; ready, and a tick takes the time it takes.
+; The library's draw queue is not used: 16 tiles in a frame are too few.
+; While the picture is off (nes.screen_off() to nes.screen_on(): blackout()
+; to the next present() or showGrid(), `dark`) the vertical blank leaves the
+; PPU alone and does not call write(), and what is drawn goes to the PPU at
+; once.
 ;
 ; Text is tiles too: the library's font is tiles 0 to 127, a character's
 ; code its tile.  textAt(), textOut() and print() put characters in the map
@@ -42,10 +38,10 @@
 ; A character's colour is that of its two by two tiles: ppuPoke() writes the
 ; PPU's table of those, and anything else.
 ;
-; The ship, the pulses and the bolts are sprites: they are the cells that
-; move every tick, and a sprite costs neither the map nor the blank
-; anything.  (`sprites` cleared makes them cells like the rest, which is
-; there to be measured: tools/nes/game.py --cells.)
+; The ship, the pulses and the bolts are sprites: they are what moves in
+; every tick, and a sprite costs neither the map nor the blank anything.
+; The game leaves the pulses and the bolts to drawShots() and does not erase
+; them (SHOTS_ARE_SPRITES); the ship comes through cell() as a tile does.
 
 video {
     %option overlay_safe
@@ -77,6 +73,8 @@ video {
     const ubyte RESERVE_PACK = 157
     const ubyte BORDER_COLOR = 2
     const ubyte COLUMNS = 30        ; the grid's width, which is the arena's
+    const bool DRAWS_DRONES = true  ; drawDrones() here, not the game's loop
+    const bool SHOTS_ARE_SPRITES = true     ; and drawShots()
 
     const ubyte TOP = 3             ; the rows of the grid that are cells: 3 to 27
     const ubyte ROWS = 25
@@ -93,10 +91,10 @@ video {
     ubyte @shared scanRow = TOP - 1     ; a row of the PPU
     ubyte @shared budget, leftRows, streamUsed, starved
     bool buffering                  ; set by the game for a tick; not needed here
-    bool @shared hooked             ; the vertical blank calls write()
-    bool @shared sprites = true     ; the ship, the pulses and the bolts are sprites
-    ubyte @shared fresh             ; vsync() waited: the vertical blank has just begun
-    ubyte @shared putX, putY
+    ubyte @shared putX, putY, droneSlot
+    ubyte[36] droneX                ; where each drone was drawn, and as what: 0 is not at all
+    ubyte[36] droneY
+    ubyte[36] droneCode
     ubyte @shared spriteNext, spriteUsed
     ubyte[BLASTS] blastX
     ubyte[BLASTS] blastY
@@ -183,6 +181,7 @@ textList    .fill 128               ; and before it: high, low, count, then that
     sub init() {
         ubyte colour, n, plane, r
         nes.screen_off()
+        dark = 1
         for colour in 1 to 4 {
             if colour == 4 {
                 nes.vram_address($1000)
@@ -227,36 +226,13 @@ textList    .fill 128               ; and before it: high, low, count, then that
         }
         clearBlasts()
         blackout()
-        findHook()
+        nes.on_vblank(&blank.write)
     }
 
     sub close() {
     }
 
     sub setup() {
-    }
-
-    ; Does this library's vertical blank call the routine at $07fe?
-    sub findHook() {
-        %asm {{
-            lda  #0
-            sta  p8v_hooked
-            lda  #<_probe
-            sta  $07fe
-            lda  #>_probe
-            sta  $07ff
-            lda  nes.frames_lo
--           cmp  nes.frames_lo
-            beq  -
-            lda  #<p8b_blank.p8s_write
-            sta  $07fe
-            lda  #>p8b_blank.p8s_write
-            sta  $07ff
-            rts
-_probe      lda  #1
-            sta  p8v_hooked
-            rts
-        }}
     }
 
     ; ---------------------------------------------------------------- pages
@@ -266,9 +242,12 @@ _probe      lda  #1
     sub blackout() {
         %asm {{
             jsr  p8s_vsync.waitReady
-            lda  #0
-            sta  $2001
-            bit  $2002
+            lda  p8v_dark
+            bne  +
+            jsr  nes.screen_off
+            lda  #1
+            sta  p8v_dark
++           bit  $2002
             lda  #$3f
             sta  $2006
             lda  #0
@@ -284,6 +263,10 @@ _probe      lda  #1
 -           sta  p8v_attrs,x
             dex
             bpl  -
+            ldx  #35
+-           sta  p8v_droneCode,x
+            dex
+            bpl  -
             sta  p8v_textUsed
             sta  p8v_textRun
             sta  textList
@@ -291,7 +274,7 @@ _probe      lda  #1
 -           sta  map,x
             sta  map+256,x
             sta  map+512,x
-            sta  map+704,x              ; (960 bytes: the address for the blank is behind them)
+            sta  map+704,x              ; (960 bytes)
             inx
             bne  -
             ldx  #4*30+30-1
@@ -318,10 +301,7 @@ _probe      lda  #1
             dex
             bne  -
             sta  stream
-            jsr  hideSprites
-            lda  #1
-            sta  p8v_dark
-            rts
+            jmp  hideSprites
 
 hideSprites lda  #$ff
             ldx  #(p8c_SPRITES-1)*4
@@ -357,10 +337,11 @@ hideSprites lda  #$ff
         %asm {{
             jsr  p8s_vsync.waitReady
             jsr  p8s_sweep
-            lda  #0
-            sta  $2001
+            lda  p8v_dark
+            bne  +
+            jsr  nes.screen_off
++           lda  #0
             sta  p8v_textRun
-            sta  p8v_dark
             ldx  #4*30+30-1
 -           sta  dirty,x
             dex
@@ -394,7 +375,8 @@ hideSprites lda  #$ff
             bne  -
             lda  #0
             sta  stream
-            inc  p8v_ready
+            sta  p8v_dark
+            jsr  nes.screen_on
             lda  nes.frames_lo
             sta  p8v_lastFrame
             rts
@@ -417,12 +399,6 @@ hideSprites lda  #$ff
         %asm {{
             txa
             bpl  _empty
-            lda  p8v_sprites
-            beq  _tile
-            cpx  #p8c_PULSE
-            beq  _sprite
-            cpx  #p8c_BOLT
-            beq  _sprite
             cpx  #p8c_SHIP
             beq  _sprite
             cpx  #p8c_SHIP_WARNING
@@ -540,6 +516,200 @@ _marked     and  #$7f
             inc  p8v_erasedCount
 _done       ldy  P8ZP_SCRATCH_REG
 _out        rts
+        }}
+    }
+
+    ; The pulses and the bolts, as game.drawObjects() draws them where they
+    ; are cells: a pulse white, green when it is charged; a bolt orange.
+    ; Each is the next of the sprites, at its cell.
+    asmsub drawShots() clobbers(A, X, Y) {
+        %asm {{
+            lda  p8v_spriteNext
+            asl  a
+            asl  a
+            tay                         ; Y: where the next sprite is in the list
+            ldx  #p8b_game.p8c_PULSES-1
+_pulse      lda  p8b_game.p8v_sx,x
+            beq  +
+            clc
+            adc  #p8c_XOFF
+            asl  a
+            asl  a
+            asl  a
+            sta  nes.oam+3,y
+            lda  p8b_game.p8v_sy,x
+            asl  a
+            asl  a
+            asl  a
+            sec
+            sbc  #9
+            sta  nes.oam,y
+            lda  #p8c_PULSE-127
+            sta  nes.oam+1,y
+            lda  p8b_game.p8v_charge,x
+            beq  _white
+            lda  #1                     ; the green set
+_white      sta  nes.oam+2,y
+            iny
+            iny
+            iny
+            iny
+            inc  p8v_spriteNext
++           dex
+            bpl  _pulse
+            ldx  #p8b_game.p8c_BOLTS-1
+_bolt       lda  p8b_game.p8v_bx,x
+            beq  +
+            clc
+            adc  #p8c_XOFF
+            asl  a
+            asl  a
+            asl  a
+            sta  nes.oam+3,y
+            lda  p8b_game.p8v_by,x
+            asl  a
+            asl  a
+            asl  a
+            sec
+            sbc  #9
+            sta  nes.oam,y
+            lda  #p8c_BOLT-127
+            sta  nes.oam+1,y
+            lda  #2                     ; the orange set
+            sta  nes.oam+2,y
+            iny
+            iny
+            iny
+            iny
+            inc  p8v_spriteNext
++           dex
+            bpl  _bolt
+            rts
+        }}
+    }
+
+    ; The drones, as game.drawObjects() draws them where the video block
+    ; does not: a train's segment green, orange behind a leader or when it is
+    ; volatile, its wings moving in the classic mode; the others by their
+    ; kind.  Straight from the game's variables into the map: the game's
+    ; loop with a call of cell() for each was a sixth of a busy tick.
+    ;
+    ; And the game does not erase the drones at the start of a tick here
+    ; (but in the Life modes): most of them stand still in most ticks.  The
+    ; cell that each was drawn in is kept; the cell of one that is gone or
+    ; has moved is erased first, when it still shows that drone, and then
+    ; all are drawn.  A drone that stands still costs a look at its cell.
+    asmsub drawDrones() clobbers(A, X, Y) {
+        %asm {{
+            ldx  #p8b_game.p8c_DRONES-1
+_old        lda  p8v_droneCode,x
+            beq  _kept
+            cpx  p8b_game.p8v_droneLimit
+            bcs  _erase
+            lda  p8b_game.p8v_hp,x
+            beq  _erase
+            lda  p8b_game.p8v_ex,x
+            cmp  p8v_droneX,x
+            bne  _erase
+            lda  p8b_game.p8v_ey,x
+            cmp  p8v_droneY,x
+            beq  _kept
+_erase      ldy  p8v_droneY,x
+            lda  cellLo,y
+            sta  P8ZP_SCRATCH_W1
+            lda  cellHi,y
+            sta  P8ZP_SCRATCH_W1+1
+            ldy  p8v_droneX,x
+            lda  (P8ZP_SCRATCH_W1),y
+            cmp  p8v_droneCode,x
+            bne  +                      ; something else was drawn there since, or it is erased already
+            ora  #$80                   ; erased, as background() does it: sweep() empties
+            sta  (P8ZP_SCRATCH_W1),y    ; the cell unless something is drawn there
+            tya
+            clc
+            adc  P8ZP_SCRATCH_W1
+            ldy  p8v_erasedCount
+            sta  erasedLo,y
+            lda  P8ZP_SCRATCH_W1+1
+            sta  erasedHi,y
+            inc  p8v_erasedCount
++           lda  #0
+            sta  p8v_droneCode,x
+_kept       dex
+            bpl  _old
+
+            ldx  #0
+_loop       cpx  p8b_game.p8v_droneLimit
+            bcs  _done
+            lda  p8b_game.p8v_hp,x
+            beq  _next
+            ldy  p8b_game.p8v_kind,x
+            bne  _other
+            ; a train's segment
+            ldy  #p8c_TRAIN-127
+            lda  p8b_game.p8v_mode
+            bne  +
+            txa
+            clc
+            adc  p8b_game.p8v_phase
+            and  #8
+            beq  +
+            ldy  #p8c_TRAIN_FLAP-127
++           lda  p8b_game.p8v_hasLeader,x
+            ora  p8b_game.p8v_volatileDrone,x
+            beq  +
+            tya
+            ora  #64                    ; orange (the tiles' numbers are under 32)
+            bne  _put
++           tya
+            ora  #32                    ; green
+            bne  _put
+_other      lda  p8b_game.p8v_volatileDrone,x
+            beq  +
+            lda  _kindTile,y
+            ora  #64
+            bne  _put
++           lda  _kindTile,y
+            ora  _kindColour,y
+_put        sta  p8v_putCode
+            ldy  p8b_game.p8v_ey,x
+            cpy  #p8c_TOP
+            bcc  _next
+            cpy  #p8c_TOP+p8c_ROWS
+            bcs  _next
+            sta  p8v_droneCode,x
+            tya
+            sta  p8v_droneY,x
+            lda  cellLo,y
+            sta  P8ZP_SCRATCH_W1
+            lda  cellHi,y
+            sta  P8ZP_SCRATCH_W1+1
+            ldy  p8b_game.p8v_ex,x
+            tya
+            sta  p8v_droneX,x
+            ; what is there already, erased or not, stays: nothing to send
+            lda  (P8ZP_SCRATCH_W1),y
+            bmi  _marked
+            cmp  p8v_putCode
+            beq  _next
+_draw       stx  p8v_droneSlot
+            ldy  p8v_droneY,x
+            lda  p8v_droneX,x
+            tax
+            jsr  p8s_cell.put
+            ldx  p8v_droneSlot
+_next       inx
+            bne  _loop
+_done       rts
+_marked     and  #$7f
+            cmp  p8v_putCode
+            bne  _draw
+            sta  (P8ZP_SCRATCH_W1),y
+            beq  _next                  ; (always: the two were the same)
+; by kind: the tile less 127 (game.enemyTile()), and its colour (game.enemyShade())
+_kindTile   .byte p8c_TRAIN-127, p8c_PATROL-127, p8c_ARMORED-127, p8c_SHARD-127, p8c_TRAIN-127+4, p8c_TRAIN-127+5, p8c_TRAIN-127+6, p8c_TRAIN-127+7
+_kindColour .byte 64, 64, 64, 0, 64, 64, 64, 64
+            ; !notreached!
         }}
     }
 
@@ -762,65 +932,36 @@ _end        lda  #0
     ; is no wait: the game slows down by what it is late, not to half speed.
     asmsub vsync() clobbers(A) {
         %asm {{
-            lda  #0
-            sta  p8v_fresh
             lda  nes.frames_lo
             cmp  p8v_lastFrame
             bne  +
-            inc  p8v_fresh
 -           lda  nes.frames_lo
             cmp  p8v_lastFrame
             beq  -
 +           sta  p8v_lastFrame
             rts
-waitReady   lda  p8v_hooked             ; (here, so that the loops that wait are side by side)
-            beq  +
--           lda  p8v_ready
-            bne  -
+; until the vertical blank has written the list that is ready
+waitReady   lda  p8v_ready              ; (here, so that the loops that wait are side by side)
+            bne  waitReady
             rts
-+           lda  p8v_ready
-            beq  +
-            jsr  p8s_waitBlank
-            jmp  p8b_blank.p8s_write
-+           rts
         }}
     }
 
-    ; After the wait for the frame: the list goes to the PPU.  Not here when
-    ; the vertical blank does that.  When the tick was late the blank is
-    ; over, and this waits for the next.
+    ; After the wait for the frame.  A page that was drawn with the picture
+    ; off is seen from the next vertical blank on; text that was drawn since
+    ; goes to the PPU then.
     asmsub present() clobbers(A, X, Y) {
         %asm {{
-            lda  p8v_dark               ; a page that was drawn with the picture off: on with it
+            lda  p8v_dark
             beq  +
             lda  #0
             sta  p8v_dark
-            beq  _send
+            jmp  nes.screen_on
 +           lda  p8v_textUsed
             beq  +
-_send       lda  #1
+            lda  #1
             sta  p8v_ready
-+           lda  p8v_hooked
-            bne  +
-            lda  p8v_ready
-            beq  +
-            lda  p8v_fresh
-            bne  _now
-            jsr  p8s_waitBlank
-_now        jmp  p8b_blank.p8s_write
 +           rts
-        }}
-    }
-
-    ; Wait for the next vertical blank, whatever the time is.
-    asmsub waitBlank() clobbers(A) {
-        %asm {{
-            lda  nes.frames_lo
--           cmp  nes.frames_lo
-            beq  -
-            lda  nes.frames_lo
-            sta  p8v_lastFrame
-            rts
         }}
     }
 
@@ -1147,13 +1288,14 @@ _column     txa
 }
 
 ; What the vertical blank calls is in the main program, which is there
-; whichever bank is: the video block is in the game's bank.
+; whichever bank is, and uses nothing but A, X, Y and the video block's
+; variables: it comes in the middle of anything.
 blank {
     %option force_output
 
-    ; Right after the vertical blank's routine: the list goes to the PPU.
-    ; Then the scroll position and the control registers, which the writes
-    ; have upset, as the library's routine sets them.
+    ; In every vertical blank, after the sprites' list: the lists go to the
+    ; PPU, when they are ready.  The library sets the scroll position and
+    ; the control registers afterwards.
     asmsub write() clobbers(A, X, Y) {
         %asm {{
             lda  p8b_video.p8v_ready
@@ -1195,17 +1337,6 @@ _tile       lda  p8b_video.stream,x
 _next       bne  _run
 _done       lda  #0
             sta  p8b_video.stream
-            sta  $2006
-            sta  $2006
-            lda  nes.scroll_x
-            sta  $2005
-            lda  nes.scroll_y
-            sta  $2005
-            lda  nes.ctrl
-            sta  $2000
-            lda  nes.mask
-            sta  $2001
-            lda  #0
             sta  p8b_video.p8v_ready
             rts
         }}

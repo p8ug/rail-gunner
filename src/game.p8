@@ -555,9 +555,18 @@ game {
             lda p8b_game.p8v_px
             ldy p8b_game.p8v_py
             jsr p8b_game.p8s_restoreCell
+            ; (a machine whose video block draws the drones erases those that
+            ; moved itself, but for the Life modes, whose cells are under them)
+            .if p8b_video.p8c_DRAWS_DRONES
+            lda p8b_game.p8v_fieldMode
+            beq _dronesKept
+            .endif
             #p8b_gamemacros.eraseSlots p8b_game.p8v_hp, p8b_game.p8v_ex, p8b_game.p8v_ey, p8b_game.p8v_droneLimit, p8b_game.p8s_restoreCell
+        _dronesKept
+            .if !p8b_video.p8c_SHOTS_ARE_SPRITES
             #p8b_gamemacros.eraseSlots p8b_game.p8v_sx, p8b_game.p8v_sx, p8b_game.p8v_sy,  #p8b_game.p8c_PULSES, p8b_game.p8s_restoreCell
             #p8b_gamemacros.eraseSlots p8b_game.p8v_bx, p8b_game.p8v_bx, p8b_game.p8v_by,  #p8b_game.p8c_BOLTS, p8b_game.p8s_restoreCell
+            .endif
             #p8b_gamemacros.eraseSlots p8b_game.p8v_life, p8b_game.p8v_dx, p8b_game.p8v_dy,  #p8b_game.p8c_DROPS, p8b_game.p8s_restoreCell
             rts
         }}
@@ -634,42 +643,54 @@ game {
                 video.cell(dx[i], dy[i], tile, podShade)
             }
         }
-        for i in 0 to droneLimit-1 {
-            if hp[i] != 0 {
-                if kind[i] == TRAIN {
-                    ubyte wing = video.TRAIN
-                    ubyte wingColor = 3
-                    if mode == 0 and ((phase + i) & 8) != 0 {
-                        wing = video.TRAIN_FLAP
+        if video.DRAWS_DRONES {
+            ; a machine whose video block draws the drones itself, from the
+            ; game's variables, because this loop costs it too much
+            video.drawDrones()
+        } else {
+            for i in 0 to droneLimit-1 {
+                if hp[i] != 0 {
+                    if kind[i] == TRAIN {
+                        ubyte wing = video.TRAIN
+                        ubyte wingColor = 3
+                        if mode == 0 and ((phase + i) & 8) != 0 {
+                            wing = video.TRAIN_FLAP
+                        }
+                        if hasLeader[i] {
+                            wingColor = 4
+                        }
+                        if volatileDrone[i] {
+                            wingColor = 8
+                        }
+                        video.cell(ex[i], ey[i], wing, wingColor)
+                    } else {
+                        ubyte enemyColor = enemyShade(kind[i])
+                        if volatileDrone[i] {
+                            enemyColor = 8
+                        }
+                        video.cell(ex[i], ey[i], video.enemyTile(kind[i]), enemyColor)
                     }
-                    if hasLeader[i] {
-                        wingColor = 4
-                    }
-                    if volatileDrone[i] {
-                        wingColor = 8
-                    }
-                    video.cell(ex[i], ey[i], wing, wingColor)
-                } else {
-                    ubyte enemyColor = enemyShade(kind[i])
-                    if volatileDrone[i] {
-                        enemyColor = 8
-                    }
-                    video.cell(ex[i], ey[i], video.enemyTile(kind[i]), enemyColor)
                 }
             }
         }
-        for i in 0 to PULSES-1 {
-            if sx[i] != 0 {
-                ubyte shade = 7
-                if charge[i] != 0 {
-                    shade = 13
+        if video.SHOTS_ARE_SPRITES {
+            ; a machine that shows the pulses and the bolts as sprites, which
+            ; are not in the grid: it places them itself, and nothing is erased
+            video.drawShots()
+        } else {
+            for i in 0 to PULSES-1 {
+                if sx[i] != 0 {
+                    ubyte shade = 7
+                    if charge[i] != 0 {
+                        shade = 13
+                    }
+                    video.cell(sx[i], sy[i], video.PULSE, shade)
                 }
-                video.cell(sx[i], sy[i], video.PULSE, shade)
             }
-        }
-        for i in 0 to BOLTS-1 {
-            if bx[i] != 0 {
-                video.cell(bx[i], by[i], video.BOLT, 10)
+            for i in 0 to BOLTS-1 {
+                if bx[i] != 0 {
+                    video.cell(bx[i], by[i], video.BOLT, 10)
+                }
             }
         }
         for i in 0 to RAIL_PODS-1 {

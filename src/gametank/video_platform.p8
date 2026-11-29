@@ -56,6 +56,15 @@ video {
     const ubyte RESERVE_PACK = 157
     const ubyte BORDER_COLOR = 2
     const ubyte COLUMNS = 40        ; the grid's width, which is the arena's
+    const bool DRAWS_DRONES = false     ; the game draws the drones: game.drawObjects()
+
+    sub drawDrones() {
+    }
+
+    const bool SHOTS_ARE_SPRITES = false    ; the pulses and the bolts are cells of the grid
+
+    sub drawShots() {
+    }
 
     ; The rows of the grid that are cells here: the arena with its frame.
     const ubyte TOP = 3

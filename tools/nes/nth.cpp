@@ -7,6 +7,7 @@
 //
 //   nth IMAGE.nes [--frames N] [--pad BYTE] [--idle LO-HI] [--watch A,B,...]
 //                 [--log FILE] [--profile FILE] [--dump FILE] [--script FILE]
+//                 [--save FILE] [--apu FILE]
 //
 //   --pad BYTE     the buttons held on the first controller, as nes.pad()
 //                  gives them (hex: 80 A, 40 B, 20 Select, 10 Start, 08 up,
@@ -15,6 +16,12 @@
 //                    FRAME pad BYTE          the buttons held from then on
 //                    FRAME poke ADDRESS BYTE a byte of memory (hex)
 //                  in the order of the frames
+//   --save FILE    the cartridge's battery: the last page of its RAM
+//                  ($7f00-$7fff) is read from the file at the start, when
+//                  there is one, and written to it at the end.  Without a
+//                  file the page is $ff, as nothing clears it
+//   --apu FILE     "frame register value" (hex but for the frame) for every
+//                  write to the sound registers $4000-$4013 and $4015
 //   --idle LO-HI   addresses (hex) of the loop that waits for the vertical
 //                  blank: time there is not counted as the program's
 //   --watch ...    addresses (hex) of bytes that the log gets for every frame
@@ -56,6 +63,8 @@ static bool ppu_toggle, pad_strobe;
 static uint16_t ppuaddr;
 static uint8_t mmc_shift = 0x10, mmc_bank;
 static int banks;
+static FILE *apu;
+static long now;
 static uint64_t total, frame_start, extra;
 static uint64_t data_writes, late_writes, last_write;
 
@@ -132,6 +141,7 @@ static void mem_write(uint16_t a, uint8_t v) {
         if (pad_strobe) pad_shift = pad_state;
         return;
     }
+    if (a < 0x4016 && apu && (a <= 0x4013 || a == 0x4015)) fprintf(apu, "%ld %04x %02x\n", now, a, v);
     if (a < 0x6000) return;
     if (a < 0x8000) { cartram[a - 0x6000] = v; return; }
     if (v & 0x80) { mmc_shift = 0x10; return; }
@@ -146,7 +156,7 @@ static void mem_write(uint16_t a, uint8_t v) {
 static void nothing() {}
 
 int main(int argc, char **argv) {
-    const char *image = nullptr, *logname = nullptr, *profname = nullptr, *dumpname = nullptr;
+    const char *image = nullptr, *logname = nullptr, *profname = nullptr, *dumpname = nullptr, *savename = nullptr;
     long frames = 600, from = 0;
     unsigned idle_lo = 1, idle_hi = 0;
     std::vector<unsigned> watch;
@@ -162,6 +172,8 @@ int main(int argc, char **argv) {
         else if (arg == "--log") logname = argv[++i];
         else if (arg == "--profile") profname = argv[++i];
         else if (arg == "--dump") dumpname = argv[++i];
+        else if (arg == "--save") savename = argv[++i];
+        else if (arg == "--apu") apu = fopen(argv[++i], "w");
         else if (arg == "--script") {
             FILE *lines = fopen(argv[++i], "r");
             if (!lines) { fprintf(stderr, "nth: no script\n"); return 1; }
@@ -189,6 +201,11 @@ int main(int argc, char **argv) {
     if (fread(prg.data(), 1, prg.size(), in) != prg.size()) { fprintf(stderr, "nth: short image\n"); return 1; }
     fclose(in);
 
+    memset(cartram + 0x1f00, 0xff, 0x100);
+    if (savename) {
+        FILE *kept = fopen(savename, "rb");
+        if (kept) { if (fread(cartram + 0x1f00, 1, 0x100, kept) != 0x100) fprintf(stderr, "nth: short save\n"); fclose(kept); }
+    }
     FILE *log = logname ? fopen(logname, "w") : nullptr;
     static uint64_t prof[0x10000], times[0x10000];
     cpu = new mos6502(mem_read, mem_write, nothing);
@@ -196,6 +213,7 @@ int main(int argc, char **argv) {
     bool in_nmi = false;
     for (long frame = 0; frame < frames; frame++) {
         frame_start = total;
+        now = frame;
         for (; step < script.size() && script[step].frame <= frame; step++) {
             if (script[step].poke) mem_write(script[step].address, script[step].value);
             else pad_state = script[step].value;
@@ -238,11 +256,17 @@ int main(int argc, char **argv) {
         }
     }
     if (log) fclose(log);
+    if (apu) fclose(apu);
     if (profname) {
         FILE *out = fopen(profname, "w");
         for (int a = 0; a < 0x10000; a++)
             if (prof[a]) fprintf(out, "%04x %llu %llu\n", a, (unsigned long long) prof[a], (unsigned long long) times[a]);
         fclose(out);
+    }
+    if (savename) {
+        FILE *kept = fopen(savename, "wb");
+        fwrite(cartram + 0x1f00, 1, 0x100, kept);
+        fclose(kept);
     }
     if (dumpname) {
         FILE *out = fopen(dumpname, "wb");

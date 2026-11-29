@@ -46,10 +46,11 @@
 #     (src/gametank/debug/dbg.p8 says what they mean)
 #
 # nes:
-#     build/nes/rail_gunner.nes: the beginning of a version for the NES with
-#     the MMC1 (the arena in 30 columns; no text, sound or saved scores yet).
-#     It needs a p8c that has the nesmmc1 target, and is not part of `all`.
-#     proto/nes/README.md says how it is measured.
+#     build/nes/rail_gunner.nes: the version for the NES with the MMC1, which
+#     is being made (the arena in 30 columns).  It needs a p8c that has the
+#     nesmmc1 target with nes.on_vblank and nes.save (p8p8 after 0.7.1), and
+#     is not part of `all`.  proto/nes/README.md says how it is measured;
+#     build/nth is the NES without a window that tools/nes/ runs it in.
 #
 # clean:
 #     removes everything in `build/`
@@ -111,8 +112,14 @@ $(GTDEBUG): $(GTSRCS) src/gametank/debug/dbg.p8 | build/gametank-debug
 
 nes:	$(NESROM)
 
+# The NES version needs p8p8's nes.on_vblank and nes.save (after 0.7.1).
 $(NESROM): $(COMMON) $(wildcard src/nes/*) | build/nes
+	@python3 tools/nes/check_library.py $(PCC)
 	$(PCC) $(PCCARGSNES) -out build/nes $(SRCS)
+
+# nth: a NES without a window, for tools/nes
+build/nth: tools/nes/nth.cpp tools/gametank/mos6502/mos6502.cpp | build/nes
+	$(CXX) -O2 -std=c++17 -w -o $@ tools/nes/nth.cpp tools/gametank/mos6502/mos6502.cpp
 
 check:
 	$(PCC) -check -quiet $(PCCARGSCX16) $(SRCS)

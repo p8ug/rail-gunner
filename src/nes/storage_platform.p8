@@ -1,11 +1,43 @@
-; Where the high scores are kept on the NES: nowhere yet.  The table is empty
-; when the program starts, and a save says that it failed.
+; Where the high scores are kept on the NES: the page of the cartridge's RAM
+; that keeps what is written to it when the machine is off (nes.save, 256
+; bytes, with a battery in the cartridge).
+;
+; A slot is 64 bytes of it: how many bytes are there, then the bytes.
+; Nothing ever clears that page, so a slot may hold anything at all when the
+; cartridge is new: the scores block trusts a table only by its marker and
+; its checksum.
 storage {
+    const ubyte SLOT_SIZE = 64
+
+    ; Read what is in a slot (0 or 1), at most size bytes.
+    ; Returns how many bytes that was: 0 when there is nothing.
     sub read(ubyte slot, uword buffer, uword size) -> uword {
-        return 0
+        ubyte base = slot * SLOT_SIZE
+        ubyte count = nes.save[base]
+        if count == 0 or count >= SLOT_SIZE or count > size {
+            return 0
+        }
+        ubyte i
+        for i in 0 to count - 1 {
+            @(buffer + i) = nes.save[base + 1 + i]
+        }
+        return count
     }
 
+    ; Put size bytes in a slot, in place of what is there.  The count is
+    ; written last: a save that is cut short leaves a slot that is not read.
     sub write(ubyte slot, uword buffer, uword size) -> bool {
-        return false
+        if size == 0 or size >= SLOT_SIZE {
+            return false
+        }
+        ubyte base = slot * SLOT_SIZE
+        ubyte count = lsb(size)
+        nes.save[base] = 0
+        ubyte i
+        for i in 0 to count - 1 {
+            nes.save[base + 1 + i] = @(buffer + i)
+        }
+        nes.save[base] = count
+        return true
     }
 }

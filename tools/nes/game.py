@@ -1,15 +1,14 @@
 #!/usr/bin/env python3
 """Play the NES version in nth, the NES without a window, and say how fast it ran.
 
-    python3 tools/nes/game.py [--wave N] [--mode N] [--seconds N] [--cells]
+    python3 tools/nes/game.py [--wave N] [--mode N] [--seconds N]
                               [--image FILE.nes] [--shot FILE.png] [--routines]
 
 As tools/gametank/gt.py speed does for the GameTank: from the title page into
 a game at that wave and mode, fire held and the ship steered about.  The
 speed is the game's ticks for the frames in which it was playing (not
 between waves).  The ships are filled up all the time, so that the game does
-not end: a lost ship begins the wave again.  --cells clears video.sprites: the ship, the pulses and the
-bolts as cells, not as sprites.  --mode: 0 classic, 1 Conway Life, 2 HighLife, 3 rule 30,
+not end: a lost ship begins the wave again.    --mode: 0 classic, 1 Conway Life, 2 HighLife, 3 rule 30,
 4 rule 110.
 """
 import argparse
@@ -35,7 +34,6 @@ def main():
     parser.add_argument("--wave", type=int, default=1)
     parser.add_argument("--mode", type=int, default=0)
     parser.add_argument("--seconds", type=int, default=60)
-    parser.add_argument("--cells", action="store_true")
     parser.add_argument("--budget", type=int, help="the longest list for a vertical blank, bytes (100)")
     parser.add_argument("--step", type=int, default=STEP, help="frames between changes of the steering (150)")
     parser.add_argument("--shot")
@@ -53,7 +51,6 @@ def main():
 
     poke(BOOT, "game.selectedWave", args.wave, 2)
     poke(BOOT, "game.mode", args.mode)
-    poke(BOOT, "video.sprites", 0 if args.cells else 1)
     if args.budget:
         poke(BOOT, "video.budgetMax", args.budget)
     script += ["%d pad %x" % (BOOT + 1, A), "%d pad 0" % (BOOT + 4)]
@@ -64,10 +61,10 @@ def main():
         poke(play + n * args.step, "game.ships", 3)      # the game does not end: a lost ship begins the wave again
     (out / "nth.script").write_text("\n".join(script) + "\n")
 
-    watch = ["game.phase", "video.streamUsed", "video.starved", "video.hooked", "game.ships",
+    watch = ["game.phase", "video.streamUsed", "video.starved", "video.dark", "game.ships",
              "game.waveIntro", "game.shipLost"]
     subprocess.run([str(NTH), str(image), "--script", str(out / "nth.script"),
-                    "--idle", "%x-%x" % (symbols["video.vsync"], symbols["video.clearBlasts"] - 1),
+                    "--idle", "%x-%x" % (symbols["video.vsync"], symbols["video.present"] - 1),
                     "--watch", ",".join("%x" % symbols[name] for name in watch),
                     "--frames", str(play + frames), "--from", str(play),
                     "--log", str(out / "nth.log"), "--profile", str(out / "nth.profile"),
@@ -87,9 +84,8 @@ def main():
             ticks += 1
             used.append(b[7])
             starved += 1 if b[8] else 0
-    print("wave %d, mode %d%s, the vertical blank %s write(): %d ticks in %d frames of play: %.1f%% of full speed" % (
-        args.wave, args.mode, ", cells" if args.cells else "",
-        "calls" if log[-1][9] else "does not call", ticks, playing, 100 * ticks / max(1, playing)))
+    print("wave %d, mode %d: %d ticks in %d frames of play: %.1f%% of full speed" % (
+        args.wave, args.mode, ticks, playing, 100 * ticks / max(1, playing)))
     if not ticks:
         return
     print("  cycles for a tick, the vertical blank's routine with them (a frame is %d): %.0f" % (FRAME, busy / ticks))
