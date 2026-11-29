@@ -14,7 +14,7 @@
 ; string of a bank can be handed to them).  Those two must never choose a
 ; bank.
 
-%overlay 1, game, lifeField, screens
+%overlay 1, game, hot, lifeField, screens
 %overlay 2, pages
 
 target {

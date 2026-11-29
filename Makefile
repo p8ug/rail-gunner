@@ -7,7 +7,9 @@
 #
 # The sources are in src/.  What a machine does in its own way is in
 # src/cx16/ and src/gametank/, in modules of the same names, and -srcdirs
-# names the one directory that belongs to the target.
+# names the one directory that belongs to the target, and behind it the
+# directory of its processor (src/6502: the game's routines that are
+# assembly there; src/68000 has them in Prog8).
 #
 # Make targets:
 # all:
@@ -59,6 +61,13 @@
 #     pages of text and the HUD are the NES version's files.
 #     tools/snes/snes.py runs it in MAME without a window.
 #
+# genesis:
+#     build/genesis/rail_gunner.gen: a version for the Sega Genesis, which
+#     is being made.  All of it is Prog8: it is also there to measure the
+#     compiler's 68000 code.  It needs a p8c with the genesis
+#     target, vasmm68k_mot and vlink.  tools/genesis/genesis.py runs it in
+#     MAME, tools/genesis/profile.py says where its time goes.
+#
 # test-nes:
 #     builds the NES version and nth, and runs tests/nes_test.py: the pages,
 #     a game in every mode and its speed, pause, the saved scores, the
@@ -70,6 +79,11 @@
 #     and its ROM of the SNES's sound chip are there (SNES_ROMS names the
 #     directory with snes/spc700.rom), it also runs tests/snes_test.py in
 #     MAME and compares with tests/expected/snes.txt: about two minutes.
+#
+# test-genesis:
+#     builds the Genesis version and looks at the image's header.  When MAME
+#     is there it also runs tests/genesis_test.py in MAME and compares with
+#     tests/expected/genesis.txt: about four minutes.
 #
 # clean:
 #     removes everything in `build/`
@@ -90,30 +104,32 @@ else
 endif
 
 PCC=p8c
-PCCARGSCX16=-srcdirs src:src/cx16 -asmlist -target cx16
-PCCARGSGTC=-meminfo -srcdirs src:src/gametank -asmlist -target gametank
-PCCARGSNES=-meminfo -srcdirs src:src/nes -asmlist -target nesmmc1
-PCCARGSSNES=-meminfo -srcdirs src:src/snes:src/nes -asmlist -target snes
+PCCARGSCX16=-srcdirs src:src/cx16:src/6502 -asmlist -target cx16
+PCCARGSGTC=-meminfo -srcdirs src:src/gametank:src/6502 -asmlist -target gametank
+PCCARGSNES=-meminfo -srcdirs src:src/nes:src/6502 -asmlist -target nesmmc1
+PCCARGSGEN=-srcdirs src:src/genesis:src/68000 -asmlist -target genesis
+PCCARGSSNES=-meminfo -srcdirs src:src/snes:src/nes:src/6502 -asmlist -target snes
 
 CX16PRG	= build/cx16/rail_gunner.prg
 GTROM	= build/gametank/rail_gunner.gtr
 GTDEBUG	= build/gametank-debug/rail_gunner.gtr
 NESROM	= build/nes/rail_gunner.nes
 SNESROM	= build/snes/rail_gunner.sfc
+GENROM	= build/genesis/rail_gunner.gen
 PROGS	= $(CX16PRG) $(GTROM)
 SRCS	= src/rail_gunner.p8
-COMMON	= $(SRCS) src/game.p8 src/scores.p8 src/controls.p8 src/life_field.p8
+COMMON	= $(SRCS) src/game.p8 src/scores.p8 src/controls.p8 src/life_field.p8 src/6502/game_hot.p8
 CX16SRCS = $(COMMON) $(wildcard src/cx16/*)
 GTSRCS	= $(COMMON) $(wildcard src/gametank/*.*)
 
 GTH	= build/gth
 CXX	?= c++
 
-.PHONY:	all check test clean run cx16 assets debug nes snes test-nes test-snes
+.PHONY:	all check test clean run cx16 assets debug nes snes genesis test-nes test-snes test-genesis
 
 all: $(PROGS)
 
-build/cx16 build/gametank build/gametank-debug build/nes build/snes:
+build/cx16 build/gametank build/gametank-debug build/nes build/snes build/genesis:
 	$(MD) $@
 
 $(CX16PRG): $(CX16SRCS) | build/cx16
@@ -127,7 +143,7 @@ $(GTROM): $(GTSRCS) | build/gametank
 debug:	$(GTDEBUG)
 
 $(GTDEBUG): $(GTSRCS) src/gametank/debug/dbg.p8 | build/gametank-debug
-	$(PCC) $(subst src/gametank,src/gametank/debug:src/gametank,$(PCCARGSGTC)) -out build/gametank-debug $(SRCS)
+	$(PCC) $(subst src/gametank:,src/gametank/debug:src/gametank:,$(PCCARGSGTC)) -out build/gametank-debug $(SRCS)
 	@python3 tools/gametank/bank_sums.py $@
 	@python3 tools/gametank/flash_image.py $@
 
@@ -145,6 +161,13 @@ snes:	$(SNESROM)
 $(SNESROM): $(COMMON) $(wildcard src/snes/*) $(wildcard src/nes/*) | build/snes
 	@python3 tools/check_library.py snes $(PCC)
 	$(PCC) $(PCCARGSSNES) -out build/snes $(SRCS)
+
+genesis:	$(GENROM)
+
+# The Genesis version: its own directory, then src/68000 (the game's routines
+# that are assembly on a 6502, in Prog8).  It needs vasmm68k_mot and vlink.
+$(GENROM): $(SRCS) src/game.p8 src/scores.p8 src/controls.p8 src/life_field.p8 $(wildcard src/genesis/*) $(wildcard src/68000/*) | build/genesis
+	$(PCC) $(PCCARGSGEN) -out build/genesis $(SRCS)
 
 # nth: a NES without a window, for tools/nes
 build/nth: tools/nes/nth.cpp tools/gametank/mos6502/mos6502.cpp | build/nes
@@ -188,6 +211,11 @@ test-nes: $(NESROM) build/nth
 test-snes: $(SNESROM)
 	python3 tools/check_image.py $(SNESROM)
 	python3 tests/snes_test.py --compare tests/expected/snes.txt
+
+# The Genesis version: the image's header, and in MAME when MAME is there.
+test-genesis: $(GENROM)
+	python3 tools/check_image.py $(GENROM)
+	python3 tests/genesis_test.py --compare tests/expected/genesis.txt
 
 #
 # end-of-file
