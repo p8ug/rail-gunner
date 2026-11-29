@@ -2,11 +2,17 @@
 
 ; Finite, packed Life board in screen coordinates. Columns 0 and 39 and
 ; rows 3 and 25 are zero padding around playable columns 1–38, rows 4–24.
+; (On a machine with 30 columns: 0 and 29 around 1–28.  The opening patterns
+; of the right half and of the middle are that much further left there.)
 lifeField {
+    %option overlay_data
     const ubyte TOP = 4
     const ubyte BOTTOM = 24
-    const ubyte STRIDE = 5
-    const ubyte SIZE = 115
+    const ubyte COLUMNS = video.COLUMNS
+    const ubyte STRIDE = (COLUMNS + 7) / 8
+    const ubyte SIZE = 23 * STRIDE
+    const ubyte NARROWER = 40 - COLUMNS     ; than the 40 columns the patterns were placed in
+    const ubyte CENTER = NARROWER / 2
     const ubyte WARNING_FRAMES = 8
     bool highLife
     uword population
@@ -47,8 +53,11 @@ lifeField {
             }
             col += x
             row += y
-            board[offset(col, row)] |= masks[col & 7]
-            population++
+            ; (two patterns may share a cell where the board is narrow)
+            if board[offset(col, row)] & masks[col & 7] == 0 {
+                board[offset(col, row)] |= masks[col & 7]
+                population++
+            }
         }
     }
 
@@ -68,9 +77,9 @@ lifeField {
         bool mirror = waveSeed & 1 != 0
         ubyte shift = (waveSeed >> 1) & 3
         ubyte lower = 7 + shift
-        ubyte upper = 29 - shift
+        ubyte upper = 29 - NARROWER - shift
         if mirror {
-            lower = 30 - shift
+            lower = 30 - NARROWER - shift
             upper = 8 + shift
         }
         seed(upper, 6, len(blinker), &blinker, false, false)
@@ -81,20 +90,20 @@ lifeField {
             seed(3 + shift, 5, len(glider), &glider, false, false)
             if mirror {
                 ; Keep the opening oscillator and upper glider apart.
-                seed(31, 8, len(blinker), &blinker, false, false)
+                seed(31 - NARROWER, 8, len(blinker), &blinker, false, false)
             }
         }
         if wave >= 12 {
             if highLife {
                 ; Leave the central diagonal clear through its first split.
-                seed(17, 10, len(replicator), &replicator, false, false)
+                seed(17 - CENTER, 10, len(replicator), &replicator, false, false)
             } else {
-                seed(19, 8, len(glider), &glider, true, false)
-                seed(18, 18, len(beacon), &beacon, false, false)
+                seed(19 - CENTER, 8, len(glider), &glider, true, false)
+                seed(18 - CENTER, 18, len(beacon), &beacon, false, false)
             }
         }
         if wave >= 18 {
-            seed(34, 22, len(blinker), &blinker, false, false)
+            seed(34 - NARROWER, 22, len(blinker), &blinker, false, false)
         }
     }
 
@@ -126,7 +135,7 @@ lifeField {
     sub drawOpening() {
         ubyte x, y
         for y in TOP to BOTTOM {
-            for x in 1 to 38 {
+            for x in 1 to COLUMNS - 2 {
                 if occupied(x, y) {
                     paint(x, y)
                 }
@@ -159,7 +168,7 @@ lifeField {
         ubyte leftTotal = 0
         ubyte centerTotal = countColumn(base, 2)
         ubyte x
-        for x in 1 to 38 {
+        for x in 1 to COLUMNS - 2 {
             ubyte rightTotal = countColumn(base + ((x + 1) >> 3), masks[(x + 1) & 7])
             ubyte total = leftTotal + centerTotal + rightTotal
             ubyte index = base + (x >> 3)

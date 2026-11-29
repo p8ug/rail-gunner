@@ -55,6 +55,7 @@ video {
     const ubyte AMMO_PACK = 156
     const ubyte RESERVE_PACK = 157
     const ubyte BORDER_COLOR = 2
+    const ubyte COLUMNS = 40        ; the grid's width, which is the arena's
 
     ; The rows of the grid that are cells here: the arena with its frame.
     const ubyte TOP = 3

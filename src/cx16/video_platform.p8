@@ -32,6 +32,7 @@ video {
     const ubyte AMMO_PACK = 156
     const ubyte RESERVE_PACK = 43
     const ubyte BORDER_COLOR = 2
+    const ubyte COLUMNS = 40        ; the grid's width, which is the arena's
     const ubyte GRID_COLOR = 5
     const uword GRID_PALETTE_ADDR = $fa00 + GRID_COLOR * 2
 

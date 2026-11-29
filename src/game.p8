@@ -17,8 +17,14 @@
 %import scores
 
 game {
+    %option overlay_data
+    ; The arena is as wide as the machine's grid of cells: 40 columns, or 30
+    ; on a machine whose screen has no more.  Nothing below names a column
+    ; by its number.
+    const ubyte COLUMNS = video.COLUMNS
     const ubyte XMIN = 1
-    const ubyte XMAX = 38
+    const ubyte XMAX = COLUMNS - 2
+    const ubyte XMIDDLE = COLUMNS / 2
     const ubyte YMIN = 4
     const ubyte YMAX = 26
     const ubyte CELLULAR_YMAX = YMAX - 2
@@ -41,7 +47,10 @@ game {
     const ubyte AMMO_RELOAD = 2
     const ubyte AMMO_PACKS = 3
     const ubyte IMPACTS = 6
-    const ubyte LIFE_W = 16
+    const ubyte LIFE_SLOTS = 16             ; what a row of the elementary modes has room for
+    const ubyte LIFE_W = COLUMNS / 2 - 4    ; and what is used of it: 16, or 11 in 30 columns
+    const ubyte LIFE_X = 4                  ; the column of the first, the others two apart
+    const ubyte LIFE_XMAX = LIFE_X + (LIFE_W - 1) * 2
     const ubyte PULSES = 12
     const ubyte MAGAZINE = 40
     const ubyte POD_AMMO = 6
@@ -79,7 +88,7 @@ game {
     const ubyte WAVE_INTRO_FRAMES = 48
 
     ; Stagger trains from alternate edges across the top four rows.
-    ubyte[3] patrolX = [1, 6, 33]
+    ubyte[3] patrolX = [XMIN, XMIN + 5, XMAX - 5]
     ; Half ticks per cell. Waves 1 through 5 all use the first interval.
     ubyte[7] classicInterval = [8, 7, 6, 5, 4, 3, 2]
     ubyte[4] classExtraDelay = [0, 0, 3, 0]
@@ -153,10 +162,10 @@ game {
     ubyte blastLeft, blastRight, blastTop, blastBottom
     ubyte mode
     ubyte cellularRow, cellularSeed
-    ubyte[LIFE_W] lifeBoard
-    ubyte[LIFE_W] lifeNext
+    ubyte[LIFE_SLOTS] lifeBoard
+    ubyte[LIFE_SLOTS] lifeNext
     ubyte[DRONES] lifeSource
-    ubyte[LIFE_W] lifeColumns
+    ubyte[LIFE_SLOTS] lifeColumns
     ubyte lifeCursor, lifeFront, lifeLastColumn, lifePreview
     ubyte[3] letters
     ubyte[30] rowTargets            ; not zero: a shot could hit something in this row
@@ -414,7 +423,7 @@ game {
         railShotActive = false
         railPodDwell = 0
         moveAxis = 0
-        px = 20
+        px = XMIDDLE
         py = 22
         shipLost = false
         fireWait = 0
@@ -506,13 +515,13 @@ game {
         ubyte x, y
         video.blackout()
         video.wipeText()
-        for x in 0 to 39 {
+        for x in 0 to COLUMNS - 1 {
             video.cell(x, 3, video.BAR, video.BORDER_COLOR)
             video.cell(x, 27, video.BAR, video.BORDER_COLOR)
         }
         for y in YMIN to YMAX {
             video.cell(0, y, video.RAIL, video.BORDER_COLOR)
-            video.cell(39, y, video.RAIL, video.BORDER_COLOR)
+            video.cell(COLUMNS - 1, y, video.RAIL, video.BORDER_COLOR)
         }
         screens.hudLabels()
         drawHud()
@@ -561,13 +570,17 @@ game {
             lda p8v_fieldMode
             beq _blank
             pla
-            phx
-            phy
             sta p8v_restoreX
             sty p8v_restoreY
+            txa                     ; (not phx: one of the machines has a 6502)
+            pha
+            tya
+            pha
             jsr p8s_restoreLifeCell
-            ply
-            plx
+            pla
+            tay
+            pla
+            tax
             rts
         _blank
             pla
@@ -686,8 +699,8 @@ game {
         }
         if not shipLost {
             ubyte shipTile = video.SHIP
-            if lifePreview != 0 and py == cellularRow and px >= 4 and px <= 34 and px & 1 == 0 {
-                if lifeColumns[(px - 4) >> 1] != 0 {
+            if lifePreview != 0 and py == cellularRow and px >= LIFE_X and px <= LIFE_XMAX and px & 1 == 0 {
+                if lifeColumns[(px - LIFE_X) >> 1] != 0 {
                     shipTile = video.SHIP_WARNING
                 }
             }
@@ -1148,8 +1161,9 @@ game {
     asmsub markRows() clobbers(A, X, Y) {
         %asm {{
             ldx #29
+            lda #0
         _clear
-            stz p8v_rowTargets,x
+            sta p8v_rowTargets,x
             dex
             bpl _clear
             ldx #0
@@ -1923,7 +1937,7 @@ game {
             lifeBoard[cell] = 0
         }
         ; Start with an uneven cluster and leave both edges open.
-        ubyte anchor = 2 + (nextCellSeed() & 3)
+        ubyte anchor = (LIFE_W - 11) / 2 + (nextCellSeed() & 3)
         lifeBoard[anchor] = 1
         lifeBoard[anchor + 1] = 1
         lifeBoard[anchor + 4] = 1
@@ -1987,7 +2001,7 @@ game {
         ubyte column
         for column in 0 to LIFE_W-1 {
             if lifeColumns[column] != 0 {
-                ubyte x = 4 + column * 2
+                ubyte x = LIFE_X + column * 2
                 if clear {
                     video.background(x, cellularRow)
                 } else {
@@ -2025,7 +2039,7 @@ game {
             }
             return
         }
-        ubyte x = 4 + lifeCursor * 2
+        ubyte x = LIFE_X + lifeCursor * 2
         ubyte slot
         for slot in 0 to droneLimit-1 {
             if hp[slot] == 0 and not blastPending[slot] {
@@ -2098,7 +2112,7 @@ game {
                 scatterStep[slot] = false
                 hasLeader[slot] = false
                 heading[slot] = 1
-                if x > 20 {
+                if x > XMIDDLE {
                     heading[slot] = 0
                 }
                 hp[slot] = 1
@@ -2204,8 +2218,8 @@ game {
         ubyte left = XMIN
         ubyte right = XMAX
         if role == 1 {
-            left = 6
-            right = 33
+            left = XMIN + 5
+            right = XMAX - 5
         }
 
         if heading[i] == 0 and ex[i] > left {
@@ -2422,12 +2436,14 @@ gamemacros {
             bcc _next
             cmp p8b_game.p8v_blastRight
             bcs _next
-            stz \1,x
+            lda #0
+            sta \1,x
             .if \5
-                phx
                 txa
+                pha
                 jsr \6
-                plx
+                pla
+                tax
             .endif
         _next:
             inx

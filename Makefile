@@ -45,6 +45,12 @@
 #     on the screen that say how far it got on the way to the title page
 #     (src/gametank/debug/dbg.p8 says what they mean)
 #
+# nes:
+#     build/nes/rail_gunner.nes: the beginning of a version for the NES with
+#     the MMC1 (the arena in 30 columns; no text, sound or saved scores yet).
+#     It needs a p8c that has the nesmmc1 target, and is not part of `all`.
+#     proto/nes/README.md says how it is measured.
+#
 # clean:
 #     removes everything in `build/`
 
@@ -66,10 +72,12 @@ endif
 PCC=p8c
 PCCARGSCX16=-srcdirs src:src/cx16 -asmlist -target cx16
 PCCARGSGTC=-meminfo -srcdirs src:src/gametank -asmlist -target gametank
+PCCARGSNES=-meminfo -srcdirs src:src/nes -asmlist -target nesmmc1
 
 CX16PRG	= build/cx16/rail_gunner.prg
 GTROM	= build/gametank/rail_gunner.gtr
 GTDEBUG	= build/gametank-debug/rail_gunner.gtr
+NESROM	= build/nes/rail_gunner.nes
 PROGS	= $(CX16PRG) $(GTROM)
 SRCS	= src/rail_gunner.p8
 COMMON	= $(SRCS) src/game.p8 src/scores.p8 src/controls.p8 src/life_field.p8
@@ -79,11 +87,11 @@ GTSRCS	= $(COMMON) $(wildcard src/gametank/*.*)
 GTH	= build/gth
 CXX	?= c++
 
-.PHONY:	all check test clean run cx16 assets debug
+.PHONY:	all check test clean run cx16 assets debug nes
 
 all: $(PROGS)
 
-build/cx16 build/gametank build/gametank-debug:
+build/cx16 build/gametank build/gametank-debug build/nes:
 	$(MD) $@
 
 $(CX16PRG): $(CX16SRCS) | build/cx16
@@ -100,6 +108,11 @@ $(GTDEBUG): $(GTSRCS) src/gametank/debug/dbg.p8 | build/gametank-debug
 	$(PCC) $(subst src/gametank,src/gametank/debug:src/gametank,$(PCCARGSGTC)) -out build/gametank-debug $(SRCS)
 	@python3 tools/gametank/bank_sums.py $@
 	@python3 tools/gametank/flash_image.py $@
+
+nes:	$(NESROM)
+
+$(NESROM): $(COMMON) $(wildcard src/nes/*) | build/nes
+	$(PCC) $(PCCARGSNES) -out build/nes $(SRCS)
 
 check:
 	$(PCC) -check -quiet $(PCCARGSCX16) $(SRCS)
