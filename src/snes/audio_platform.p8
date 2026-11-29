@@ -275,8 +275,23 @@ audio {
             if frame == SILENT {
                 tone(voice, 0, 0)
             } else {
-                tone(voice, sounddata.pitch[voiceNote[voice]], shape[voice * 16 + frame])
-                if frame < 15 {         ; the last loudness of its 16 stays
+                ubyte volume
+                if frame < 16 {
+                    volume = shape[voice * 16 + frame]
+                } else {
+                    ; A note that is held longer than its 16 frames fades out, a
+                    ; step of loudness every 8 frames: the MIDI's lead has notes
+                    ; of two bars, which would be one tone for seconds.
+                    volume = shape[voice * 16 + 15]
+                    ubyte fade = ((frame - 8) >> 3) * 3
+                    if fade >= volume {
+                        volume = 0
+                    } else {
+                        volume -= fade
+                    }
+                }
+                tone(voice, sounddata.pitch[voiceNote[voice]], volume)
+                if frame < 63 {
                     voiceFrame[voice]++
                 }
             }

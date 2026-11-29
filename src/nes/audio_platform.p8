@@ -344,15 +344,35 @@ _square     lda  p8v_voiceNew,x
             lda  #$30
             sta  nes.SQ1_VOL,y
             rts
-+           cmp  #15                    ; the last loudness of its 16 stays
++           cmp  #63
             bcs  +
             inc  p8v_voiceFrame,x
 +           stx  p8v_keep
+            cmp  #16
+            bcc  _attack
+            ; A note that is held longer than its 16 frames fades out, a step
+            ; of loudness every 8 frames: the MIDI's lead has notes of two
+            ; bars, which would be one tone for seconds.
+            sbc  #8
+            lsr  a
+            lsr  a
+            lsr  a
+            sta  P8ZP_SCRATCH_B1
+            lda  _shapeAt,x
             clc
+            adc  #15
+            tax
+            lda  _shape,x
+            sec
+            sbc  P8ZP_SCRATCH_B1
+            bcs  _loud
+            lda  #0
+            beq  _loud
+_attack     clc
             adc  _shapeAt,x
             tax
             lda  _shape,x
-            ldx  p8v_keep
+_loud       ldx  p8v_keep
             ora  _wave,x
             sta  nes.SQ1_VOL,y
             rts
