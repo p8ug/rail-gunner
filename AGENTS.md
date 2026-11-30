@@ -186,9 +186,11 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
   are the X16's (`src/genesis/screens_platform.p8`), with the Genesis's
   buttons: A or B fires, C goes back, Start pauses.  Rows 1 to 28 of the
   30 are seen.
-- The arena's cells are kept in RAM and the rows that changed are sent
-  after the wait for the vertical blank (`video.present()`); text goes to
-  the picture chip at once.  A 68000 has a number's high byte first: a
+- The arena's cells are kept in RAM, and of each row the cells that
+  changed are sent after the wait for the vertical blank
+  (`video.present()`); text goes to the picture chip at once.  The video
+  block draws the drones (`video.DRAWS_DRONES`, as on the NES) and writes
+  only those that changed; the game erases and draws the rest every tick.  A 68000 has a number's high byte first: a
   tool that writes a word of the program does too.
 - Nothing uses `genesis.on_vblank`.  A routine that is handed to it must
   not call a subroutine that the main program also calls: a subroutine's

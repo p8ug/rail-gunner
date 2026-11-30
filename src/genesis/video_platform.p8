@@ -7,9 +7,11 @@
 ;
 ; - Layer A is everything that is drawn.  The arena's cells are kept in RAM
 ;   (`map`, a word for a cell, rows of 64): cell() and background() write
-;   there and note the row as changed, and present(), after the wait for the
-;   vertical blank, sends the rows that changed to the picture chip.  So a
-;   tick that erases everything and draws it again is not seen half done.
+;   there and note what of the row changed, and present(), after the wait
+;   for the vertical blank, sends of each row the cells from the first that
+;   changed to the last.  So a tick that erases what moves and draws it
+;   again is not seen half done.  The drones are not erased and drawn in
+;   every tick: drawDrones() writes only those that changed.
 ;   Text goes to the chip at once.
 ; - Layer B is the X16 version's grid of lines under the arena, drawn by
 ;   showGrid() and emptied by blackout().
@@ -62,7 +64,7 @@ video {
     const ubyte BLAST_MIDDLE = 160      ; a blast's own tiles: 160 to 165
     const ubyte BORDER_COLOR = 2
     const ubyte COLUMNS = 40            ; the grid's width, which is the arena's
-    const bool DRAWS_DRONES = false     ; the game draws the drones: game.drawObjects()
+    const bool DRAWS_DRONES = true      ; drawDrones() draws the drones, and only those that changed
     const bool SHOTS_ARE_SPRITES = false    ; the pulses and the bolts are cells of the grid
 
     const ubyte TOP = 3                 ; the rows of the grid that are cells: 3 to 27
@@ -78,7 +80,20 @@ video {
     bool pending                        ; rows of the map changed and are not sent yet
     ubyte lastFrame
     long map                            ; the arena's cells: 32 rows of 64 words
-    ubyte[32] rowDirty
+    ; what of a row changed and is not sent yet: its first and its last
+    ; column.  A row without changes has NONE as its first and 0 as its last.
+    ubyte[32] rowFirst
+    ubyte[32] rowLast
+    const ubyte NONE = 255
+    ; the drones as drawDrones() drew them last: a slot's cell and its
+    ; word there, 0 for a slot that is not drawn
+    ubyte[36] droneX
+    ubyte[36] droneY
+    uword[36] droneWord
+    uword[36] droneAt                   ; where its cell is in the map
+    ubyte[36] movedSlot                 ; the slots that drawDrones() found in a new cell
+    ; a drone that is not a train: its tile and shade by its kind
+    uword[4] kindWord = [$0200 + TRAIN, $4000 + PATROL, $0200 + ARMORED, $6300 + SHARD]
     ubyte[BLASTS] blastX
     ubyte[BLASTS] blastY
     ubyte[BLASTS] blastLife             ; ticks left of its flash; 0 is a free place
@@ -261,9 +276,13 @@ video {
             pokew(map + at, 0)
         }
         for i in 0 to 31 {
-            rowDirty[i] = 0
+            rowFirst[i] = NONE
+            rowLast[i] = 0
         }
         pending = false
+        for i in 0 to 35 {
+            droneWord[i] = 0
+        }
         genesis.map_clear(genesis.LAYER_A, 0)
         genesis.map_clear(genesis.LAYER_B, 0)
         signed = false
@@ -300,7 +319,8 @@ video {
         genesis.cells(genesis.LAYER_B, 1, 27, &gridRow + 2, COLUMNS - 1)
         signed = false
         for y in TOP to TOP + ROWS - 1 {
-            rowDirty[y] = 1
+            rowFirst[y] = 0
+            rowLast[y] = COLUMNS - 1
         }
         sendRows()
         genesis.screen_on()
@@ -308,13 +328,16 @@ video {
         lastFrame = lsb(genesis.frames)
     }
 
-    ; The rows of the map that changed, to the picture chip.
+    ; What changed of the map's rows, to the picture chip: of each row
+    ; the cells from the first that changed to the last.
     sub sendRows() {
-        ubyte y
+        ubyte y, first
         for y in TOP to TOP + ROWS - 1 {
-            if rowDirty[y] != 0 {
-                rowDirty[y] = 0
-                genesis.cells(genesis.LAYER_A, 0, y, map + ((y as uword) << 7), COLUMNS)
+            first = rowFirst[y]
+            if first != NONE {
+                genesis.cells(genesis.LAYER_A, first, y, map + ((y as uword) << 7) + (first << 1), rowLast[y] - first + 1)
+                rowFirst[y] = NONE
+                rowLast[y] = 0
             }
         }
         pending = false
@@ -351,7 +374,89 @@ video {
         return TRAIN + role
     }
 
+    ; The drones, from the game's variables.  The game erases everything
+    ; else that moves in every tick and draws it again; a drone mostly
+    ; stays where it is for some ticks, so a drone's cell is written only
+    ; when what should be there is not: it moved, it changed, or something
+    ; that was drawn over it was erased.  A drone that moved or is gone
+    ; leaves its cell as the game's eraser would, unless something else
+    ; is there by now.  Those that moved are drawn when all the old cells
+    ; are erased: a train's segment moves into the cell of the one before it.
     sub drawDrones() {
+        ubyte i, x, y
+        ubyte moved = 0
+        uword value, old
+        for i in 0 to 35 {
+            old = droneWord[i]
+            if i >= game.droneLimit or game.hp[i] == 0 {
+                if old != 0 {
+                    droneWord[i] = 0
+                    if peekw(map + droneAt[i]) == old {
+                        hot.restoreCell(droneX[i], droneY[i])
+                    }
+                }
+                continue
+            }
+            ubyte kind = game.kind[i]
+            if kind == game.TRAIN {
+                value = $0300 + TRAIN               ; shade 3
+                if game.hasLeader[i] {
+                    value = $2000 + TRAIN           ; shade 4
+                }
+                if game.volatileDrone[i] {
+                    value = $4000 + TRAIN           ; shade 8
+                }
+                if game.mode == 0 and ((game.phase + i) & 8) != 0 {
+                    value += TRAIN_FLAP - TRAIN
+                }
+            } else {
+                value = kindWord[kind]
+                if game.volatileDrone[i] {
+                    value = (value & $00ff) + $4000
+                }
+            }
+            x = game.ex[i]
+            y = game.ey[i]
+            if old != 0 and x == droneX[i] and y == droneY[i] {
+                ; where it was: is it still what is seen there?
+                if peekw(map + droneAt[i]) != value {
+                    pokew(map + droneAt[i], value)
+                                        if x < rowFirst[y] {
+                        rowFirst[y] = x
+                    }
+                    if x > rowLast[y] {
+                        rowLast[y] = x
+                    }
+                    droneWord[i] = value
+                }
+                continue
+            }
+            if old != 0 and peekw(map + droneAt[i]) == old {
+                hot.restoreCell(droneX[i], droneY[i])
+            }
+            droneWord[i] = 0
+            if y >= TOP and y < TOP + ROWS {
+                droneX[i] = x
+                droneY[i] = y
+                droneAt[i] = ((y as uword) << 7) + (x << 1)
+                droneWord[i] = value
+                movedSlot[moved] = i
+                moved++
+            }
+        }
+        x = 0
+        while x < moved {
+            i = movedSlot[x]
+            pokew(map + droneAt[i], droneWord[i])
+            y = droneY[i]
+            if droneX[i] < rowFirst[y] {
+                rowFirst[y] = droneX[i]
+            }
+            if droneX[i] > rowLast[y] {
+                rowLast[y] = droneX[i]
+            }
+            x++
+        }
     }
 
     sub drawShots() {
@@ -370,7 +475,12 @@ video {
             value = shadeWord[shade & 15] + tile
         }
         pokew(map + ((y as uword) << 7) + (x << 1), value)
-        rowDirty[y] = 1
+        if x < rowFirst[y] {
+            rowFirst[y] = x
+        }
+        if x > rowLast[y] {
+            rowLast[y] = x
+        }
     }
 
     ; Erase a cell.
@@ -379,7 +489,12 @@ video {
             return
         }
         pokew(map + ((y as uword) << 7) + (x << 1), 0)
-        rowDirty[y] = 1
+        if x < rowFirst[y] {
+            rowFirst[y] = x
+        }
+        if x > rowLast[y] {
+            rowLast[y] = x
+        }
     }
 
     ; ---------------------------------------------------------------- text
@@ -574,7 +689,12 @@ video {
                     value = shadeWord[8] + code
                 }
                 pokew(map + ((y as uword) << 7) + (x << 1), value)
-                rowDirty[y] = 1
+                if x < rowFirst[y] {
+                    rowFirst[y] = x
+                }
+                if x > rowLast[y] {
+                    rowLast[y] = x
+                }
             }
         }
     }

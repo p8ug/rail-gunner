@@ -16,8 +16,8 @@ hot {
         ubyte i
         restoreCell(game.px, game.py)
         ; (a machine whose video block draws the drones erases those that
-        ; moved itself, but for the Life modes, whose cells are under them)
-        if not video.DRAWS_DRONES or game.fieldMode {
+        ; moved itself, with restoreCell(): in the Life modes too)
+        if not video.DRAWS_DRONES {
             i = 0
             repeat {
                 if game.hp[i] != 0 {
