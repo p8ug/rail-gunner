@@ -13,7 +13,7 @@ The archive includes the released binary as `RAILGUN-1.0-REFERENCE.PRG`, with SH
 
 ## GameTank
 
-`make` builds both versions with the `p8c` on the path: `build/cx16/rail_gunner.prg` and `build/gametank/rail_gunner.gtr`, the image of the 2 MB cartridge. Install [upstream p8p8 0.8.0](https://github.com/gillham/p8p8/releases/tag/v0.8.0), which also builds the NES and the SNES version (0.7.0 builds these two), and put its `bin` directory and 64tass on the path. `make run` starts the image in [GameTankEmulator](https://github.com/clydeshaffer/GameTankEmulator). Draft and stable releases include both GameTank images as separate downloads and in the runtime ZIP.
+`make` builds both versions with the `p8c` on the path: `build/cx16/rail_gunner.prg` and `build/gametank/rail_gunner.gtr`, the image of the 2 MB cartridge. Install [upstream p8p8 0.8.0](https://github.com/gillham/p8p8/releases/tag/v0.8.0), which also builds the NES and the SNES version (0.7.0 builds these two), and put its `bin` directory and 64tass on the path. `make run` starts the image in [GameTankEmulator](https://github.com/clydeshaffer/GameTankEmulator). Draft and stable releases include both GameTank images as separate downloads and in the runtime ZIP; releases after 1.1.0 also include the NES and the SNES image.
 
 The p8p8 has to be one whose GameTank startup code makes the pins outputs that change the cartridge's bank (`startup.asm` sets `VIA1DDRA`; in p8p8 since 27 November 2026). With an older one the image runs in GameTankEmulator and stops on a black screen after the logo on a console; `make test` fails with it too, on every line.
 
@@ -42,7 +42,7 @@ The first needs only Python; the second reads the MIDI and needs mido, installed
 
 ## NES
 
-A version for the NES with the MMC1 mapper is being made on the same game code. It is not part of `make` or of a release.
+A version for the NES with the MMC1 mapper is being made on the same game code. It is not part of `make`; releases after 1.1.0 include its image, `rail_gunner.nes`.
 
 ```sh
 make nes          # build/nes/rail_gunner.nes
@@ -65,7 +65,7 @@ python3 tools/nes/hear.py                      # the notes played against the MI
 
 ## SNES
 
-A version for the SNES is being made on the same game code. It is not part of `make` or of a release.
+A version for the SNES is being made on the same game code. It is not part of `make`; releases after 1.1.0 include its image, `rail_gunner.sfc`.
 
 ```sh
 make snes         # build/snes/rail_gunner.sfc
@@ -95,7 +95,7 @@ python3 tools/snes/hear.py                               # MAME's recording of t
 
 ## Tests
 
-CI (`.github/workflows/ci.yml`, for every pull request, and the release workflow) runs `sh tools/ci/build.sh`: `make check test` and the offline X16 build, and `make test-nes test-snes` (the script names the p8p8 release that it downloads; with one before 0.8.0 it would leave those two out). CI has no emulator and no console's ROM, so the SNES version is only built there and its header checked; `make test-snes` with MAME, the speed measurements and `tools/snes/hear.py` are for a developer's computer.
+CI (`.github/workflows/ci.yml`, for every pull request, and the release workflow) runs `sh tools/ci/build.sh`: `make check test` and the offline X16 build, and `make test-nes test-snes` (the script names the p8p8 release that it downloads; it fails when the NES or the SNES image is not built, so a release is not made without them). CI has no emulator and no console's ROM, so the SNES version is only built there and its header checked; `make test-snes` with MAME, the speed measurements and `tools/snes/hear.py` are for a developer's computer.
 
 `make test` builds both versions, builds `build/gth` from `tools/gametank/gth.cpp` with the C++ compiler (`CXX`, by default `c++`), and runs `tests/gametank_test.py`: the GameTank image runs in `gth`, a GameTank without a window, and what the test finds is compared with `tests/expected/gametank.txt`. It needs Python 3 and takes about 20 seconds. The X16 version is only built.
 

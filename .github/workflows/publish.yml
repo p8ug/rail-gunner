@@ -39,16 +39,11 @@ jobs:
           cp build/RAILGUN.PRG assets/
           cp build/gametank/rail_gunner.gtr assets/
           cp build/gametank/rail_gunner-flash.gtr assets/
-          # (the NES and the SNES image, when the compiler of tools/ci/build.sh built them)
-          more=""
-          for image in build/nes/rail_gunner.nes build/snes/rail_gunner.sfc; do
-            if [ -f "$image" ]; then
-              cp "$image" assets/
-              more="$more $(basename "$image")"
-            fi
-          done
+          # (a release has all four versions: a missing image stops it here)
+          cp build/nes/rail_gunner.nes assets/
+          cp build/snes/rail_gunner.sfc assets/
           cp README.md LICENSE assets/
-          (cd assets && zip -q "$stem.zip" RAILGUN.PRG rail_gunner.gtr rail_gunner-flash.gtr $more README.md LICENSE)
+          (cd assets && zip -q "$stem.zip" RAILGUN.PRG rail_gunner.gtr rail_gunner-flash.gtr rail_gunner.nes rail_gunner.sfc README.md LICENSE)
           rm assets/README.md assets/LICENSE
           git archive --format=zip --prefix="$stem-Build/" --output="assets/$stem-Build.zip" HEAD
           unzip -tq "assets/$stem.zip"

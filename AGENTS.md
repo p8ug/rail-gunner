@@ -86,7 +86,8 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
 ## The NES version
 
 - `make nes` builds `build/nes/rail_gunner.nes` from `src/nes/`.  It is not
-  part of `make`, `make check` or `make test`, and no release has it.  It
+  part of `make`, `make check` or `make test`; a release after 1.1.0 has
+  it, and is not made without it.  It
   needs p8p8 0.8.0 or later, which has `nes.on_vblank` and `nes.save`
   (`tools/check_library.py` looks, and `make nes` stops without them).
 - `make test-nes` runs its tests: see "Testing" below.  Run it after a
@@ -123,7 +124,8 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
 ## The SNES version
 
 - `make snes` builds `build/snes/rail_gunner.sfc` from `src/snes/`.  It is
-  not part of `make`, `make check` or `make test`, and no release has it.
+  not part of `make`, `make check` or `make test`; a release after 1.1.0
+  has it, and is not made without it.
   It needs p8p8 0.8.0 or later, which has the `snes` target, with
   `snes.map_changed`, `snes.font` and the `snessave` module.
 - Read `.context/snes_sdk.md` before changing it.
@@ -297,8 +299,8 @@ for its speed, pause, the end of a game and the saved scores.
 - A change to `src/nes/pages.p8`, `screens_platform.p8` or `text.p8`
   changes the pages of both: run both.
 - CI (`tools/ci/build.sh`, for every pull request and release) runs
-  `make check test`, and `make test-nes test-snes` when its compiler can
-  build those versions.  It has no emulator: the SNES version is only
+  `make check test` and `make test-nes test-snes`, and fails when the NES
+  or the SNES image is not built.  It has no emulator: the SNES version is only
   built there.  CI does not replace `make test-snes` with MAME, the speed
   measurements or playing the game.
 
