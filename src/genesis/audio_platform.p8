@@ -14,7 +14,7 @@
 ; which there is one: an effect's noise goes before the shot's, and the
 ; shot's before the drums.  A new effect cuts off the one that sounds unless
 ; that one ranks higher.  The shot is the X16 version's: a pulse that falls,
-; a burst of noise, and a low voice under them, which is struck once here.
+; a burst of noise, and a low voice under them, which falls too.
 ;
 ; tick() is called once in a tick of the game: it does the work of as many
 ; frames as have passed, so that the song keeps its time when a tick is
@@ -42,7 +42,6 @@ audio {
     const ubyte SHOT_FM = 2
     const ubyte BASS_VOLUME = 15
     const ubyte RIFF_VOLUME = 13
-    const ubyte SHOT_BODY_VOLUME = 13
 
     ubyte lastFrame
     bool playing
@@ -103,6 +102,13 @@ audio {
         genesis.fm(0, $28, $f0 | voice)
     }
 
+    ; The voice under a shot is silent at once: let go, it would die away
+    ; slowly.
+    sub shotBodyOff() {
+        genesis.fm_off(SHOT_FM)
+        genesis.fm(0, $48 + SHOT_FM, 127)
+    }
+
     ; The noise, when it is not what it is.
     sub noise(ubyte kind, ubyte volume) {
         if volume == 0 {
@@ -121,7 +127,7 @@ audio {
     ; No effect sounds, and no shot.
     sub silence() {
         if shotLeft != 0 {
-            genesis.fm_off(SHOT_FM)
+            shotBodyOff()
         }
         shotLeft = 0
         tone(SHOT_WAVE, 0, 0)
@@ -151,7 +157,11 @@ audio {
     ; The shot: its low voice is struck, the rest is shotFrame()'s.
     sub shot() {
         shotLeft = sounddata.SHOT_FRAMES
-        strike(SHOT_FM, sounddata.SHOT_BODY_FM, SHOT_BODY_VOLUME)
+        genesis.fm(0, $28, SHOT_FM)
+        genesis.fm(0, $48 + SHOT_FM, sounddata.shotBodyLevel[0])
+        genesis.fm(0, $a4 + SHOT_FM, msb(sounddata.shotBody[0]))
+        genesis.fm(0, $a0 + SHOT_FM, lsb(sounddata.shotBody[0]))
+        genesis.fm(0, $28, $f0 | SHOT_FM)
     }
 
     sub hit() {
@@ -262,10 +272,17 @@ audio {
         tone(SHOT_WAVE, sounddata.shotPeriod[at], sounddata.shotVolume[at])
         wantHiss = sounddata.shotHiss[at]
         wantNoise = sounddata.shotNoise[at]
+        if at != 0 {
+            ; the voice under it falls, in pitch and in loudness: held as it
+            ; was struck it is a tone that never ends while the gun fires
+            genesis.fm(0, $48 + SHOT_FM, sounddata.shotBodyLevel[at])
+            genesis.fm(0, $a4 + SHOT_FM, msb(sounddata.shotBody[at]))
+            genesis.fm(0, $a0 + SHOT_FM, lsb(sounddata.shotBody[at]))
+        }
         shotLeft--
         if shotLeft == 0 {
             tone(SHOT_WAVE, 0, 0)
-            genesis.fm_off(SHOT_FM)
+            shotBodyOff()
         }
     }
 

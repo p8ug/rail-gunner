@@ -62,13 +62,15 @@ sounddata {
     ubyte[12] effectRank = [2, 130, 3, 1, 130, 132, 3, 131, 133, 5, 132, 132]
     uword[12] effectStart = [0, 5, 10, 16, 19, 22, 36, 44, 53, 71, 80, 92]
     ; the shot, a frame at a time: its pulse's period and volume, its noise's kind and
-    ; volume; and the pitch of the voice under it, which is struck once
+    ; volume; and the voice under it, which falls too: its pitch and its level (what
+    ; the FM chip takes off its loudness, in steps of 0.75 dB)
     const ubyte SHOT_FRAMES = 5
     uword[5] shotPeriod = [64, 167, 294, 405, 577]
     ubyte[5] shotVolume = [9, 7, 4, 2, 1]
     ubyte[5] shotHiss = [4, 4, 5, 6, 6]
     ubyte[5] shotNoise = [11, 8, 5, 3, 1]
-    const uword SHOT_BODY_FM = 7280
+    uword[5] shotBody = [7280, 6039, 5525, 5195, 3697]
+    ubyte[5] shotBodyLevel = [20, 25, 33, 42, 50]
 
     ; a pattern: for each of its 16 steps 0 (nothing begins), 1 (the note ends) or a
     ; note + 2; for the drums 2 is the kick and 3 the snare

@@ -22,6 +22,7 @@ _spec.loader.exec_module(nes)
 OUT = ROOT / "src" / "genesis" / "sound_data.p8"
 SHOT_FRAMES = 5
 SHOT_LOUD = (11, 11)          # the loudest of the shot's pulse and of its noise
+SHOT_BODY_LEVEL = 20          # what the FM chip takes off the voice under a shot at its loudest
 # the sound generator's three kinds of hiss (4, 5, 6): how often its noise changes, in Hz
 HISS_HZ = {4: 6991, 5: 3496, 6: 1748}
 
@@ -39,6 +40,11 @@ def fm(hertz):
         number >>= 1
         octave += 1
     return (octave << 11) | number
+
+
+def body_level(gain, loudest):
+    """The level of the FM voice under a shot: the X16's volume falls by half a dB a step."""
+    return SHOT_BODY_LEVEL + round((loudest - gain) * 2 / 3)
 
 
 def hiss(hertz):
@@ -112,13 +118,15 @@ def main():
             str(priority | (0x80 if any(f[3] for f in effect) else 0)) for _, (priority, effect) in made)),
         "    uword[%d] effectStart = [%s]" % (len(made), ", ".join(str(s) for s in starts)),
         "    ; the shot, a frame at a time: its pulse's period and volume, its noise's kind and",
-        "    ; volume; and the pitch of the voice under it, which is struck once",
+        "    ; volume; and the voice under it, which falls too: its pitch and its level (what",
+        "    ; the FM chip takes off its loudness, in steps of 0.75 dB)",
         "    const ubyte SHOT_FRAMES = %d" % SHOT_FRAMES,
         "    uword[%d] shotPeriod = [%s]" % (SHOT_FRAMES, ", ".join(str(period(nes.hertz(t["shot_pitch"][n]))) for n in shot)),
         "    ubyte[%d] shotVolume = [%s]" % (SHOT_FRAMES, ", ".join(str(round(t["shot_gain"][n] * SHOT_LOUD[0] / 63)) for n in shot)),
         "    ubyte[%d] shotHiss = [%s]" % (SHOT_FRAMES, ", ".join(str(hiss(nes.hertz(t["shot_grain"][n]))) for n in shot)),
         "    ubyte[%d] shotNoise = [%s]" % (SHOT_FRAMES, ", ".join(str(round(t["shot_noise"][n] * SHOT_LOUD[1] / 63)) for n in shot)),
-        "    const uword SHOT_BODY_FM = %d" % fm(nes.hertz(t["shot_body"][0])),
+        "    uword[%d] shotBody = [%s]" % (SHOT_FRAMES, ", ".join(str(fm(nes.hertz(t["shot_body"][n]))) for n in shot)),
+        "    ubyte[%d] shotBodyLevel = [%s]" % (SHOT_FRAMES, ", ".join(str(body_level(t["shot_body_gain"][n], t["shot_body_gain"][0])) for n in shot)),
         "",
         "    ; a pattern: for each of its 16 steps 0 (nothing begins), 1 (the note ends) or a",
         "    ; note + 2; for the drums 2 is the kick and 3 the snare",
