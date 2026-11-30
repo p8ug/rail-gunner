@@ -1965,7 +1965,18 @@ game {
         lifeBoard[anchor + 6] = 1
         lifeBoard[anchor + 7] = 1
         repeat difficulty {
-            lifeBoard[nextCellSeed() & 15] = 1
+            if LIFE_W == LIFE_SLOTS {
+                lifeBoard[nextCellSeed() & 15] = 1
+            } else {
+                ; A narrower board: a pick is one of its cells, so that none
+                ; of them is lost.  (The numbers of the wide board stay as
+                ; they are.)
+                ubyte pick = nextCellSeed() & 15
+                while pick >= LIFE_W {
+                    pick = nextCellSeed() & 15
+                }
+                lifeBoard[pick] = 1
+            }
         }
     }
 
