@@ -13,7 +13,7 @@ The archive includes the released binary as `RAILGUN-1.0-REFERENCE.PRG`, with SH
 
 ## GameTank
 
-`make` builds both versions with the `p8c` on the path: `build/cx16/rail_gunner.prg` and `build/gametank/rail_gunner.gtr`, the image of the 2 MB cartridge. Install [upstream p8p8 0.8.0](https://github.com/gillham/p8p8/releases/tag/v0.8.0), which also builds the NES and the SNES version (0.7.0 builds these two), and put its `bin` directory and 64tass on the path. `make run` starts the image in [GameTankEmulator](https://github.com/clydeshaffer/GameTankEmulator). Draft and stable releases include both GameTank images as separate downloads and in the runtime ZIP; releases after 1.1.0 also include the NES and the SNES image.
+`make` builds both versions with the `p8c` on the path: `build/cx16/rail_gunner.prg` and `build/gametank/rail_gunner.gtr`, the image of the 2 MB cartridge. Install [upstream p8p8 0.9.0](https://github.com/gillham/p8p8/releases/tag/v0.9.0), which also builds the NES, the SNES and the Genesis version (0.7.0 builds these two, 0.8.0 all but the Genesis version), and put its `bin` directory and 64tass on the path. `make run` starts the image in [GameTankEmulator](https://github.com/clydeshaffer/GameTankEmulator). Draft and stable releases include both GameTank images as separate downloads and in the runtime ZIP; releases after 1.1.0 also include the NES and the SNES image.
 
 The p8p8 has to be one whose GameTank startup code makes the pins outputs that change the cartridge's bank (`startup.asm` sets `VIA1DDRA`; in p8p8 since 27 November 2026). With an older one the image runs in GameTankEmulator and stops on a black screen after the logo on a console; `make test` fails with it too, on every line.
 
@@ -101,7 +101,7 @@ A version for the Sega Genesis (Mega Drive) is being made on the same game code.
 make genesis      # build/genesis/rail_gunner.gen
 ```
 
-It needs a p8p8 with the `genesis` target (after 0.8.0), and `vasmm68k_mot` and `vlink` on the path, which the compiler runs. The image is a 128 KB cartridge with 8 KB of RAM and a battery for the high scores; it runs in a Genesis emulator and from a flash cartridge.
+It needs p8p8 0.9.0 or later, which has the `genesis` target, and `vasmm68k_mot` and `vlink` on the path: the compiler runs them, and p8p8 does not come with them. The image is a 128 KB cartridge with 8 KB of RAM and a battery for the high scores; it runs in a Genesis emulator and from a flash cartridge.
 
 All of it is Prog8, the routines too that are assembly on the 6502 machines (`src/68000/game_hot.p8`): the version is also there to measure the compiler's 68000 code. [docs/Genesis-Version.md](docs/Genesis-Version.md) lists what differs from the X16 version in play.
 

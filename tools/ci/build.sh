@@ -11,6 +11,11 @@
 # nes` and `make snes` stop when the p8p8 that is named here cannot build
 # them: tools/check_library.py; 0.8.0 is the first that can).
 #
+# The Genesis version, which no release has, is built and its image looked
+# at when the 68000's assembler and linker are installed (vasmm68k_mot and
+# vlink, which the compiler runs; p8p8 does not come with them, and no
+# package of the runner's has them).  Without them a notice says so.
+#
 # CI has no emulator and no ROM of a console.  The GameTank and the NES
 # version run in this repository's own harnesses (gth, nth), which the C++
 # compiler builds; the SNES version is only built, and its image looked at
@@ -20,8 +25,8 @@
 # To move to another p8p8: its version and the SHA-256 of its Linux archive.
 set -eu
 
-P8P8_VERSION=0.8.0
-P8P8_SHA256=b56f04c6881e7046d5f54feb0059d5bef6f0f747df6c97bb558c9b0ba980e4b9
+P8P8_VERSION=0.9.0
+P8P8_SHA256=e3c8cd3493532e2fe6e1187b93b195d8fca4cf1a110459810a1b5d2ab6e51f3a
 
 upstream="${RUNNER_TEMP:-/tmp}/p8p8"
 mkdir -p "$upstream"
@@ -42,3 +47,9 @@ cmp build/RAILGUN.PRG build/cx16/rail_gunner.prg
 make PCC="$pcc" test-nes test-snes
 test -s build/nes/rail_gunner.nes
 test -s build/snes/rail_gunner.sfc
+
+if command -v vasmm68k_mot >/dev/null 2>&1 && command -v vlink >/dev/null 2>&1; then
+    make PCC="$pcc" test-genesis
+else
+    echo "::notice::The Genesis version was not built: vasmm68k_mot and vlink are not installed."
+fi

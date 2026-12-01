@@ -30,10 +30,11 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
   (`-target nesmmc1`), for the SNES (`-target snes`) and for the Sega
   Genesis (`-target genesis`).  See "The NES version", "The SNES version"
   and "The Genesis version" below.
-- Use upstream p8p8 0.8.0 (`p8c`) and 64tass for all four versions and
+- Use upstream p8p8 0.9.0 (`p8c`) and 64tass for all four versions and
   for releases: it is what CI downloads (`tools/ci/build.sh`).  The X16
   and the GameTank version build with 0.7.0 too; the NES and the SNES
-  version need 0.8.0. The bundled p8p8 0.6.0 in `build.sh` and `build.cmd`
+  version need 0.8.0, the Genesis version 0.9.0 (release 1.2.0 was built
+  with 0.8.0, which makes the same X16 program). The bundled p8p8 0.6.0 in `build.sh` and `build.cmd`
   supports the offline X16 build. GameTank uses p8p8's `gametank` target and
   overlays. Use `prog8c -libsearch` and the reference files to look up the
   Prog8 standard library.
@@ -171,8 +172,10 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
 
 - `make genesis` builds `build/genesis/rail_gunner.gen` from `src/genesis/`
   and `src/68000/`.  It is not part of `make`, `make check` or `make test`,
-  and no release has it.  It needs a p8p8 with the `genesis` target (after
-  0.8.0), and `vasmm68k_mot` and `vlink`, which the compiler runs.
+  and no release has it.  It needs p8p8 0.9.0 or later, which has the
+  `genesis` target, and `vasmm68k_mot` and `vlink`, which the compiler
+  runs and p8p8 does not come with.  CI builds it only where those two are
+  installed: so far nowhere.
 - Read `.context/genesis_sdk.md` before changing it.
 - **All of it is Prog8**, on purpose: it is also there to measure the
   compiler's 68000 code.  Do not write 68000 assembly for speed without
