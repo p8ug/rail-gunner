@@ -1,14 +1,14 @@
 # Developer guide
 
-Clone [p8ug/rail-gunner](https://github.com/p8ug/rail-gunner) and use `main` for development or the `v1.1.0` tag to rebuild the stable release. The checkout includes p8p8 0.6.0, its standard library, 64tass 1.60.3243, and the source and generated music assets. Run `build.cmd` from Command Prompt on Windows x64 or `sh build.sh` on Linux x86-64 with glibc 2.38 or later. Both produce `build/RAILGUN.PRG`, the Commander X16 version. With [upstream p8p8 0.8.0](https://github.com/gillham/p8p8/releases/tag/v0.8.0) (the `v1.1.0` tag was built with 0.7.0) and 64tass on the path, `make` builds both versions and `make test` runs the automated GameTank tests. Use [GameTankEmulator](https://github.com/clydeshaffer/GameTankEmulator) to try `build/gametank/rail_gunner.gtr` or the release image. [Build and music regeneration instructions](https://github.com/p8ug/rail-gunner/blob/v1.1.0/BUILD.md)
+Clone [p8ug/rail-gunner](https://github.com/p8ug/rail-gunner) and use `main` for development or the `v1.2.0` tag to rebuild the stable release. The checkout includes p8p8 0.6.0, its standard library, 64tass 1.60.3243, and the source and generated music assets. Run `build.cmd` from Command Prompt on Windows x64 or `sh build.sh` on Linux x86-64 with glibc 2.38 or later. Both produce `build/RAILGUN.PRG`, the Commander X16 version. With [upstream p8p8 0.8.0](https://github.com/gillham/p8p8/releases/tag/v0.8.0) and 64tass on the path, `make` builds the X16 and GameTank versions and `make test` runs the automated GameTank tests. Use [GameTankEmulator](https://github.com/clydeshaffer/GameTankEmulator) to try `build/gametank/rail_gunner.gtr` or the release image. [Build and music regeneration instructions](https://github.com/p8ug/rail-gunner/blob/v1.2.0/BUILD.md)
 
-The game is built for the Commander X16 and for the GameTank from one set of sources in `src/`. What a machine does in its own way is in a module of the same name in `src/cx16/` and in `src/gametank/`; the compiler is given `src` and one of the two (`-srcdirs src:src/cx16`).
+All four platforms build from the shared game code in `src/`. The compiler also searches the directory for the target, such as `src/cx16/` for the X16. The SNES build searches `src/nes/` last to reuse the NES menu pages and HUD.
 
 | File | Responsibility |
 |---|---|
 | `rail_gunner.p8` | Entry point |
 | `game.p8` | Menus' logic, player, formations, rail hazards, scoring and gameplay updates |
-| `life_field.p8` | Shared packed 38 × 21 Conway Life and HighLife board, wave patterns, and incremental generation calculation |
+| `life_field.p8` | Packed Conway Life and HighLife board (38 × 21 on X16 and GameTank, 28 × 21 on NES and SNES), wave patterns, and incremental generation calculation |
 | `scores.p8` | Local score validation and the two-slot table |
 | `*/video_platform.p8` | The grid of cells and showing a frame. X16: tile art, VERA setup, two tile maps. GameTank: a map of 3 by 4 pixel cells, drawn by the blitter into two framebuffers |
 | `*/screens_platform.p8` | Every page of text and the layout of the HUD (on the GameTank with `pages.p8`) |
@@ -18,11 +18,11 @@ The game is built for the Commander X16 and for the GameTank from one set of sou
 | `*/storage_platform.p8` | Where the scores are kept. X16: two files. GameTank: the two save sectors of the cartridge's flash |
 | `*/target_platform.p8` | Start-up, and on the GameTank which code is in which bank of the cartridge |
 
-Two more versions are being made, and are in the releases after 1.1.0: `src/nes/` for the NES with the MMC1 (`make nes`) and `src/snes/` for the SNES (`make snes`). Both have the arena 30 columns wide (`video.COLUMNS`), and the SNES version is built with the NES version's pages of text and HUD (`-srcdirs src:src/snes:src/nes`). They need p8p8 0.8.0 or later, and have tests of their own: `make test-nes` (no emulator needed) and `make test-snes` (in MAME). [BUILD.md](https://github.com/p8ug/rail-gunner/blob/main/BUILD.md) says how they are built and measured; [NES-Version.md](https://github.com/p8ug/rail-gunner/blob/main/docs/NES-Version.md) and [SNES-Version.md](https://github.com/p8ug/rail-gunner/blob/main/docs/SNES-Version.md) list what differs in play.
+With p8p8 0.8.0 and 64tass, run `make nes snes` to build the NES MMC1 and SNES LoROM images. Both use a 30-column arena. Run `make test-nes` for the headless NES gameplay checks. `make test-snes` validates the SNES header and runs gameplay checks when MAME and its sound ROM are available. [Build and test setup](https://github.com/p8ug/rail-gunner/blob/v1.2.0/BUILD.md)
 
 For a new port, implement `input.init()`, `input.poll()`, and `input.shutdown()` in its `input_platform.p8` and set `input.CAN_EXIT` for its title screen. Map hardware keys and buttons to the action bits in `src/controls.p8`. Poll once per frame and return every active action together so players can move while holding Fire. The game derives menu presses from changes in that byte.
 
-Draft and stable tags share one release workflow. Each includes the X16 PRG, a 2 MB `rail_gunner.gtr` for the emulator, a `rail_gunner-flash.gtr` for hardware flashing, and runtime and source ZIPs; after 1.1.0 also `rail_gunner.nes` and `rail_gunner.sfc`, without which the workflow fails. Use `vMAJOR.MINOR.PATCH-rcN` for a draft and `vMAJOR.MINOR.PATCH` for a stable release.
+Draft and stable tags share one release workflow. Each release includes the X16 PRG, the GameTank emulator and flash images, the NES and SNES images, the runtime and build ZIPs, and `SHA256SUMS`. Use `vMAJOR.MINOR.PATCH-rcN` for a draft and `vMAJOR.MINOR.PATCH` for a stable release.
 
 On the GameTank the program is a cartridge of 16 KB banks: `-meminfo` (which `make` passes) prints how full the fixed bank and each bank are, and the fixed bank and the 6 KB of RAM are the tight ones. A frame there is about 59,600 cycles, under half of the X16's.
 

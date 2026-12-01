@@ -1,8 +1,8 @@
-# Rail Gunner 1.0
+# Rail Gunner 1.2.0
 
 [Downloads](https://github.com/p8ug/rail-gunner/releases) · [Player and developer wiki](https://github.com/p8ug/rail-gunner/wiki) · [Contributing](CONTRIBUTOR.md)
 
-Rail Gunner is an original grid shooter for the Commander X16 and the GameTank, written in [Prog8](https://prog8.readthedocs.io). Both versions are built from the same game code and play the same; [what differs on the GameTank](#on-the-gametank) is listed below. Starting with 1.1, releases include both platforms. Versions for the NES and the SNES are made from the same code and are in the releases after 1.1.0: [BUILD.md](BUILD.md#nes) says how to build them, and [docs/NES-Version.md](docs/NES-Version.md) and [docs/SNES-Version.md](docs/SNES-Version.md) what differs in play.
+Rail Gunner is an original grid shooter written in [Prog8](https://prog8.readthedocs.io). Version 1.2.0 adds Gillham’s NES and SNES ports alongside the Commander X16 and GameTank versions. All four share the same game code. See the [NES guide](docs/NES-Version.md), [SNES guide](docs/SNES-Version.md), and [GameTank notes](#on-the-gametank) for platform differences. [Build instructions](BUILD.md) cover all four targets.
 
 Your one-cell ship faces up and starts with a single gun in the center. At wave 6, two guns fire on either side of the ship. At wave 12, the center gun joins them. At either wall, the outside lane drops away. Each round hits at most one target.
 

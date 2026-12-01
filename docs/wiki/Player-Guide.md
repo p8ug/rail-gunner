@@ -1,6 +1,6 @@
 # Player guide
 
-Download [RAILGUN.PRG for Commander X16](https://github.com/p8ug/rail-gunner/releases/download/v1.1.0/RAILGUN.PRG). On the Commander X16, put it on writable storage so the local leaderboard can save.
+Download [RAILGUN.PRG for Commander X16](https://github.com/p8ug/rail-gunner/releases/download/v1.2.0/RAILGUN.PRG). On the Commander X16, put it on writable storage so the local leaderboard can save.
 
 ```basic
 LOAD"RAILGUN.PRG",8,1
@@ -13,16 +13,25 @@ For X16Emu R49, run this from the directory containing the PRG. The game targets
 x16emu -c02 -mhz 8 -ram 512 -joy1 -prg RAILGUN.PRG -run -scale 2
 ```
 
-| Action | Keyboard | SNES |
+| Action | X16 keyboard | SNES pad on X16 |
 |---|---|---|
 | Move or navigate options | Arrows | D-pad |
 | Fire or open the selected menu item | Space | B |
 | Pause or resume | Enter | Start |
 | Return, or quit from the title screen | Esc | Select |
 
-For GameTank, download [rail_gunner.gtr](https://github.com/p8ug/rail-gunner/releases/download/v1.1.0/rail_gunner.gtr) and open it in [GameTankEmulator](https://github.com/clydeshaffer/GameTankEmulator). On original hardware use [rail_gunner-flash.gtr](https://github.com/p8ug/rail-gunner/releases/download/v1.1.0/rail_gunner-flash.gtr) with the GameTank loader (`gtld`) and plug a gamepad into port 1. The D-pad moves, A or B fires and opens a menu item, Start pauses, and C goes back. High scores save to the cartridge.
+For GameTank, download [rail_gunner.gtr](https://github.com/p8ug/rail-gunner/releases/download/v1.2.0/rail_gunner.gtr) and open it in [GameTankEmulator](https://github.com/clydeshaffer/GameTankEmulator). On original hardware use [rail_gunner-flash.gtr](https://github.com/p8ug/rail-gunner/releases/download/v1.2.0/rail_gunner-flash.gtr) with the GameTank loader (`gtld`) and plug a gamepad into port 1. The D-pad moves, A or B fires and opens a menu item, Start pauses, and C goes back. High scores save to the cartridge.
 
-The four dedicated cursor keys move the ship. On the numeric keypad, 8 moves up, 2 down, 4 left, and 6 right. On the X16 the other movement aliases are 1 for up, grave for down, Left Ctrl for left, and 2 for right. Hold Fire for auto-fire. You start with one gun, get two side guns at wave 6, and add the center gun at wave 12. The outward gun cannot fire off the grid.
+On NES and SNES, open the cartridge image in an emulator for that system. Both versions save high scores to cartridge RAM. Keep the emulator’s save file between sessions.
+
+| Platform and download | Move | Fire or select | Pause | Go back |
+|---|---|---|---|---|
+| [NES MMC1 image](https://github.com/p8ug/rail-gunner/releases/download/v1.2.0/rail_gunner.nes) | D-pad | A or B | Start | Select |
+| [SNES LoROM image](https://github.com/p8ug/rail-gunner/releases/download/v1.2.0/rail_gunner.sfc) | D-pad | B, A, or Y | Start | Select |
+
+The NES and SNES arenas have 28 playable columns. Trains reach the rails sooner, and Rule 30 and Rule 110 grow 11 cells across. [NES player notes](https://github.com/p8ug/rail-gunner/blob/v1.2.0/docs/NES-Version.md) · [SNES player notes](https://github.com/p8ug/rail-gunner/blob/v1.2.0/docs/SNES-Version.md)
+
+On the X16, the four dedicated cursor keys move the ship. On the numeric keypad, 8 moves up, 2 down, 4 left, and 6 right. On the X16 the other movement aliases are 1 for up, grave for down, Left Ctrl for left, and 2 for right. Hold Fire for auto-fire. You start with one gun, get two side guns at wave 6, and add the center gun at wave 12. The outward gun cannot fire off the grid.
 
 - **Classic** sends butterfly trains and other moving enemies.
 - **Conway Life and HighLife** start with a blinker and a glider across the playfield. Later waves add more patterns, including a replicator in HighLife. Shots remove individual cells and affect the next generation. Destroy as many cells as the opening formation contains or empty the board to advance. A white ship outline warns of a pending birth on your square.

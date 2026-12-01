@@ -42,9 +42,9 @@ jobs:
           # (a release has all four versions: a missing image stops it here)
           cp build/nes/rail_gunner.nes assets/
           cp build/snes/rail_gunner.sfc assets/
-          cp README.md LICENSE assets/
-          (cd assets && zip -q "$stem.zip" RAILGUN.PRG rail_gunner.gtr rail_gunner-flash.gtr rail_gunner.nes rail_gunner.sfc README.md LICENSE)
-          rm assets/README.md assets/LICENSE
+          (cd assets && zip -q "$stem.zip" RAILGUN.PRG rail_gunner.gtr rail_gunner-flash.gtr rail_gunner.nes rail_gunner.sfc)
+          zip -q "assets/$stem.zip" README.md LICENSE BUILD.md CONTRIBUTOR.md tools/UPSTREAM.md \
+            docs/NES-Version.md docs/SNES-Version.md docs/wiki/*.md
           git archive --format=zip --prefix="$stem-Build/" --output="assets/$stem-Build.zip" HEAD
           unzip -tq "assets/$stem.zip"
           unzip -tq "assets/$stem-Build.zip"
