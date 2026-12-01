@@ -2,7 +2,7 @@
 
 [Downloads](https://github.com/p8ug/rail-gunner/releases) · [Player and developer wiki](https://github.com/p8ug/rail-gunner/wiki) · [Contributing](CONTRIBUTOR.md)
 
-Rail Gunner is an original grid shooter for the Commander X16 and the GameTank, written in [Prog8](https://prog8.readthedocs.io). Both versions are built from the same game code and play the same; [what differs on the GameTank](#on-the-gametank) is listed below. Starting with 1.1, releases include both platforms.
+Rail Gunner is an original grid shooter for the Commander X16 and the GameTank, written in [Prog8](https://prog8.readthedocs.io). Both versions are built from the same game code and play the same; [what differs on the GameTank](#on-the-gametank) is listed below. Starting with 1.1, releases include both platforms. Versions for the NES and the SNES are made from the same code and are in the releases after 1.1.0: [BUILD.md](BUILD.md#nes) says how to build them, and [docs/NES-Version.md](docs/NES-Version.md) and [docs/SNES-Version.md](docs/SNES-Version.md) what differs in play.
 
 Your one-cell ship faces up and starts with a single gun in the center. At wave 6, two guns fire on either side of the ship. At wave 12, the center gun joins them. At either wall, the outside lane drops away. Each round hits at most one target.
 
@@ -102,6 +102,8 @@ make run        # the GameTank version in GameTankEmulator
 | `src/rail_gunner.p8` | The entry point |
 | `src/game.p8`, `src/scores.p8` | The game and the high score table, the same for both machines |
 | `src/cx16/`, `src/gametank/` | What a machine does in its own way: video, screens, input, sound, music, storage, start-up. The modules have the same names in both, and the build is given one of the two directories |
+| `src/nes/`, `tools/nes/`, `proto/nes/` | A version for the NES (MMC1) that is being made: `make nes`. Releases after 1.1.0 include it; [BUILD.md](BUILD.md#nes) has more |
+| `src/snes/`, `tools/snes/` | A version for the SNES that is being made: `make snes`. It shares its pages of text with the NES version, and releases after 1.1.0 include it; [BUILD.md](BUILD.md#snes) has more |
 | `tools/gametank/` | Makes the GameTank's pictures and sound, and `gth`, the GameTank without a window that the tests run in |
 | `src/gametank/debug/` | For `make debug`: a cartridge that shows on the screen how far it got |
 | `tests/` | What `make test` runs, and what it expects |
@@ -112,7 +114,7 @@ The [developer guide](docs/wiki/Developer-Guide.md) says more about each module.
 
 ### AI coding assistants
 
-`AGENTS.md` is the one set of instructions for AI agents; `CLAUDE.md`, `GEMINI.md`, `.github/copilot-instructions.md`, `.cursor/rules/prog8.mdc` and `.aiassistant/rules/AGENT_RULES.md` only point at it. It sends an agent to the Prog8 compiler's own skills, documentation and library source, which are not in this repository: `python3 setup.py` downloads them into `.prog8-reference` (ignored by git) to match the installed compiler. Run it once after cloning, and again after installing another compiler version. `.context/gametank_sdk.md` is the reference for the GameTank library, with what was learned in this port.
+`AGENTS.md` is the one set of instructions for AI agents; `CLAUDE.md`, `GEMINI.md`, `.github/copilot-instructions.md`, `.cursor/rules/prog8.mdc` and `.aiassistant/rules/AGENT_RULES.md` only point at it. It sends an agent to the Prog8 compiler's own skills, documentation and library source, which are not in this repository: `python3 setup.py` downloads them into `.prog8-reference` (ignored by git) to match the installed compiler. Run it once after cloning, and again after installing another compiler version. `.context/gametank_sdk.md` is the reference for the GameTank library, with what was learned in this port; `.context/nes_sdk.md` and `.context/snes_sdk.md` are the same for the NES and the SNES.
 
 ## Music credit
 

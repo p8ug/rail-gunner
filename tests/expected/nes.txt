@@ -1,0 +1,30 @@
+title page: 3a91f77e
+high scores page, empty: c7fb8f27
+help page: 435889b3
+back on the title page: yes
+mode changed: yes
+mode wraps around: yes
+starting wave changed: yes
+SELECT does not leave the title page: yes
+demo starts: yes
+demo ends at a button: yes
+classic, wave 1: plays yes, scores yes, at least 95% of full speed yes, nothing written after the blank's end yes
+classic, wave 12: plays yes, scores yes, at least 85% of full speed yes, nothing written after the blank's end yes
+classic, wave 20: plays yes, scores yes, at least 70% of full speed yes, nothing written after the blank's end yes
+Conway Life, wave 20: plays yes, scores yes, at least 90% of full speed yes, nothing written after the blank's end yes
+HighLife, wave 20: plays yes, scores yes, at least 85% of full speed yes, nothing written after the blank's end yes
+rule 30, wave 20: plays yes, scores yes, at least 80% of full speed yes, nothing written after the blank's end yes
+rule 110, wave 20: plays yes, scores yes, at least 85% of full speed yes, nothing written after the blank's end yes
+START pauses and resumes: yes
+SELECT returns to the title page: yes
+the game ends: yes
+results page: e644dfea
+score in the table: yes
+saved: yes
+score still there after a restart: yes
+both scores after a restart, the higher first: yes
+a battery that was never saved to is an empty table: yes
+and is saved to: yes
+the drones are in their cells, in nine games: yes
+the lead's notes are the MIDI's: yes
+the bass's notes are the MIDI's: yes

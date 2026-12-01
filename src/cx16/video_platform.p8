@@ -32,6 +32,16 @@ video {
     const ubyte AMMO_PACK = 156
     const ubyte RESERVE_PACK = 43
     const ubyte BORDER_COLOR = 2
+    const ubyte COLUMNS = 40        ; the grid's width, which is the arena's
+    const bool DRAWS_DRONES = false     ; the game draws the drones: game.drawObjects()
+
+    sub drawDrones() {
+    }
+
+    const bool SHOTS_ARE_SPRITES = false    ; the pulses and the bolts are cells of the grid
+
+    sub drawShots() {
+    }
     const ubyte GRID_COLOR = 5
     const uword GRID_PALETTE_ADDR = $fa00 + GRID_COLOR * 2
 

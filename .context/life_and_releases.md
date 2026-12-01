@@ -25,7 +25,8 @@
 
 ## Validation and packaging
 
-- Run `make check test` with upstream p8p8 0.7.0 and 64tass on the path.
+- Run `make check test` with upstream p8p8 0.8.0 and 64tass on the path,
+  and `make test-nes test-snes`: `sh tools/ci/build.sh` is what a release runs.
   Use X16Emu R49 at 8 MHz and 512 KB and upstream GameTankEmulator for play
   checks. Exercise row 24, starts at waves 1, 6, and 12, both side walls,
   shot damage while a generation is pending, and natural extinction.
@@ -37,7 +38,8 @@
   `vMAJOR.MINOR.PATCH` creates a stable release.
 - Every release from 1.1.0 includes `RAILGUN.PRG`, `rail_gunner.gtr` for
   the emulator, `rail_gunner-flash.gtr` for gtld, runtime and source ZIPs,
-  and `SHA256SUMS`. Keep the two cartridge variants distinct.
+  and `SHA256SUMS`; after 1.1.0 also `rail_gunner.nes` and
+  `rail_gunner.sfc`, and the workflow fails when one is missing. Keep the two cartridge variants distinct.
 - Update the tracked guide copies under `docs/wiki/` and sync edited
   pages to the separate `p8ug/rail-gunner.wiki` repository after verifying
   the release downloads.

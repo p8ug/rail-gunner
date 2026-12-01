@@ -1,0 +1,27 @@
+title page: 913dc0df
+high scores page, empty: 5bc714de
+help page: 794750bf
+back on the title page: yes
+mode changed: yes
+mode wraps around: yes
+starting wave changed: yes
+SELECT does not leave the title page: yes
+demo starts: yes
+demo ends at a button: yes
+classic, wave 1: plays yes, scores yes, at least 95% of full speed yes
+classic, wave 12: plays yes, scores yes, at least 95% of full speed yes
+classic, wave 20: plays yes, scores yes, at least 95% of full speed yes
+Conway Life, wave 20: plays yes, scores yes, at least 95% of full speed yes
+HighLife, wave 20: plays yes, scores yes, at least 95% of full speed yes
+rule 30, wave 20: plays yes, scores yes, at least 95% of full speed yes
+rule 110, wave 20: plays yes, scores yes, at least 95% of full speed yes
+START pauses and resumes: yes
+SELECT returns to the title page: yes
+the game ends: yes
+results page: 68020bff
+score in the table: yes
+saved: yes
+score still there after a restart: yes
+both scores after a restart, the higher first: yes
+a battery that was never saved to is an empty table: yes
+and is saved to: yes
