@@ -25,5 +25,12 @@ jobs:
           git fetch --depth=1 origin "$GITHUB_REF"
           git checkout --detach FETCH_HEAD
 
+      # The Genesis version's assembler and linker, which the compiler runs:
+      # built on the runner from the source that this repository keeps, at
+      # this commit, and put on the PATH.  tools/ci/build.sh builds the
+      # Genesis version when they are there.
+      - name: vasm and vlink
+        uses: gillham/vbcc_vasm_vlink@6a512862797faf8b8ea5be72a0ed23aefa0973ff
+
       - name: Build and test
         run: sh tools/ci/build.sh

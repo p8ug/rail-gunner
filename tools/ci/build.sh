@@ -13,8 +13,9 @@
 #
 # The Genesis version, which no release has, is built and its image looked
 # at when the 68000's assembler and linker are installed (vasmm68k_mot and
-# vlink, which the compiler runs; p8p8 does not come with them, and no
-# package of the runner's has them).  Without them a notice says so.
+# vlink, which the compiler runs; p8p8 does not come with them).  The
+# workflow of a pull request builds them first (.github/workflows/ci.yml);
+# the release workflow does not, and without them a notice says so.
 #
 # CI has no emulator and no ROM of a console.  The GameTank and the NES
 # version run in this repository's own harnesses (gth, nth), which the C++
@@ -50,6 +51,7 @@ test -s build/snes/rail_gunner.sfc
 
 if command -v vasmm68k_mot >/dev/null 2>&1 && command -v vlink >/dev/null 2>&1; then
     make PCC="$pcc" test-genesis
+    sha256sum build/genesis/rail_gunner.gen
 else
     echo "::notice::The Genesis version was not built: vasmm68k_mot and vlink are not installed."
 fi

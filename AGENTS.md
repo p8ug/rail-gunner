@@ -174,8 +174,9 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
   and `src/68000/`.  It is not part of `make`, `make check` or `make test`,
   and no release has it.  It needs p8p8 0.9.0 or later, which has the
   `genesis` target, and `vasmm68k_mot` and `vlink`, which the compiler
-  runs and p8p8 does not come with.  CI builds it only where those two are
-  installed: so far nowhere.
+  runs and p8p8 does not come with.  CI builds them for a pull request
+  (`.github/workflows/ci.yml`) and then builds the Genesis version and
+  looks at its image; the release workflow does neither.
 - Read `.context/genesis_sdk.md` before changing it.
 - **All of it is Prog8**, on purpose: it is also there to measure the
   compiler's 68000 code.  Do not write 68000 assembly for speed without
