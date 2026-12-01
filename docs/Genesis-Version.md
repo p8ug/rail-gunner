@@ -6,8 +6,8 @@ scoring, the weapons and the timings in ticks are the X16's. This lists what
 the machine changes, for someone who knows the X16 version and wants to judge
 whether the Genesis one plays like it.
 
-It is the nearest of the ports to the X16 version, and it is not finished: it
-is slower than it will be (see "Speed"). It has run in MAME only.
+It is the nearest of the ports to the X16 version. It has run in MAME and
+in RetroArch, and not yet on a console.
 
 ## What does not change
 
@@ -22,21 +22,20 @@ with the Genesis's buttons named.
 
 ## What changes the play
 
-**Speed.** The Genesis's 68000 is fast enough for the game, but the version
-is all Prog8, and the compiler's 68000 code is still being made faster.
-Percent of full speed in a minute of play, the mean of five runs, with the
-compiler of 29 November 2026 (p8p8 `0dc1303`):
+**Speed.** The version is all Prog8, with no assembly of its own. Percent
+of full speed in a minute of play with the fire button held, the mean of
+five runs, built with p8p8 0.9.0:
 
 | | |
 |---|---|
 | Classic, wave 1 | 100 |
-| Classic, wave 12 | 96 |
-| Classic, waves 20 and 40 | 88 to 89 |
-| Conway Life, wave 20 | 94 |
-| Rule 30 and Rule 110, wave 20 | 82 to 83 |
+| Classic, wave 12 | 99 |
+| Classic, wave 20 | 94 |
+| Classic, wave 40 | 93 |
+| Conway Life, Rule 30 and Rule 110, wave 20 | 100 |
 
 The game slows as a whole when a tick takes more than a frame; nothing is
-left out. The music keeps its tempo. These numbers are expected to rise.
+left out. The music keeps its tempo.
 
 ## What changes the look and the sound
 
@@ -58,8 +57,8 @@ left out. The music keeps its tempo. These numbers are expected to rise.
   is one noise for the drums, an effect and the shot: an effect's noise goes
   before the shot's, and the shot's before the drums.
 - **The shot** is the X16's three voices: a pulse that falls, a burst of
-  noise, and a low FM voice under them, which is struck once where the X16
-  has a sawtooth that falls.
+  noise, and a low FM voice under them, which falls in pitch and loudness
+  where the X16 has a sawtooth that falls.
 
 ## Controls and saved scores
 
