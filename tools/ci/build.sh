@@ -38,7 +38,8 @@ echo "$P8P8_SHA256  $upstream/p8p8.tar.gz" | sha256sum -c -
 tar -xzf "$upstream/p8p8.tar.gz" -C "$upstream"
 compiler="$upstream/p8p8-$P8P8_VERSION-linux-x86_64"
 pcc="$compiler/bin/p8c -lib $compiler/lib/p8p8"
-PATH="$PWD/tools/linux/64tass:$PATH"
+# (the compiler too: the Genesis version's tools ask `p8c` where its library is)
+PATH="$PWD/tools/linux/64tass:$compiler/bin:$PATH"
 export PATH
 
 make PCC="$pcc" check test
