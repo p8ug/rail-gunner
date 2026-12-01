@@ -60,16 +60,20 @@ hot {
         }
     }
 
-    ; Note which rows have anything that a shot could hit.
+    ; Note which rows have anything that a shot could hit, and which columns.
     sub markRows() {
         ubyte i
         for i in 0 to 29 {
             game.rowTargets[i] = 0
         }
+        for i in 0 to 39 {
+            game.colTargets[i] = 0
+        }
         i = 0
         repeat {
             if game.hp[i] != 0 {
                 game.rowTargets[game.ey[i]] = 1
+                game.colTargets[game.ex[i]] = 1
             }
             i++
             if i >= game.droneLimit {
@@ -79,16 +83,19 @@ hot {
         for i in 0 to game.RAIL_PODS - 1 {
             if game.railPodAge[i] != 0 {
                 game.rowTargets[game.railPodY[i]] = 1
+                game.colTargets[game.railPodX[i]] = 1
             }
         }
         for i in 0 to game.DROPS - 1 {
             if game.life[i] != 0 {
                 game.rowTargets[game.dy[i]] = 1
+                game.colTargets[game.dx[i]] = 1
             }
         }
         for i in 0 to game.BOLTS - 1 {
             if game.bx[i] != 0 {
                 game.rowTargets[game.by[i]] = 1
+                game.colTargets[game.bx[i]] = 1
             }
         }
     }

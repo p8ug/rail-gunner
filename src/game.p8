@@ -170,6 +170,8 @@ game {
     ubyte lifeCursor, lifeFront, lifeLastColumn, lifePreview
     ubyte[3] letters
     ubyte[30] rowTargets            ; not zero: a shot could hit something in this row
+    ubyte[40] colTargets            ; and in this column: a shot looks only where both say so
+    bool blastDue                   ; a drone's blast is pending: resolveBlasts() has work
 
     sub run() {
         input.init()
@@ -1027,9 +1029,14 @@ game {
 
     sub pulses() {
         ubyte i
-        hot.markRows()
+        bool marked = false
         for i in 0 to PULSES-1 {
             if sx[i] != 0 {
+                if not marked {
+                    ; (only a shot asks, so nothing is noted when none flies)
+                    hot.markRows()
+                    marked = true
+                }
                 hitCell(i)
                 if sx[i] != 0 {
                     movePulse(i)
@@ -1064,7 +1071,7 @@ game {
             dropPod(x, y)
             return
         }
-        if rowTargets[y] == 0 {
+        if rowTargets[y] == 0 or colTargets[x] == 0 {
             return
         }
         ubyte i = hot.railPodAt(x, y, shootableX)
@@ -1150,6 +1157,7 @@ game {
         award(kind[i])
         if volatileDrone[i] {
             blastPending[i] = true
+            blastDue = true
         } else {
             dropPod(ex[i], ey[i])
         }
@@ -1201,6 +1209,10 @@ game {
     }
 
     sub resolveBlasts() {
+        if not blastDue {
+            return
+        }
+        blastDue = false
         bool found = true
         while found {
             found = false
@@ -1239,6 +1251,9 @@ game {
             if life[j] < life[slot] {
                 slot = j
             }
+        }
+        if rowTargets[y] != 0 {
+            colTargets[x] = 1           ; a shot that comes here in this tick finds it, as before
         }
         dx[slot] = x
         dy[slot] = y

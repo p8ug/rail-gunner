@@ -61,9 +61,12 @@ hot {
 
     ; Most rows that a shot crosses are empty, and looking for a target in each
     ; of them is most of the work of a busy tick.  So note once, before the shots
-    ; move, which rows have anything that a shot could hit.  While the shots are
-    ; moved nothing changes rows: a wreck leaves its pod and its shards in its
-    ; own cell, and a blast is resolved afterwards.
+    ; move, which rows have anything that a shot could hit, and which columns:
+    ; a shot looks only where both its row and its column have something.
+    ; While the shots are moved nothing changes rows or columns: a wreck leaves
+    ; its pod and its shards in its own cell, and a blast is resolved
+    ; afterwards.  (A pod that a shot leaves in a Life cell notes its column
+    ; itself: game.dropPod().)
     asmsub markRows() clobbers(A, X, Y) {
         %asm {{
             ldx #29
@@ -72,12 +75,19 @@ hot {
             sta p8b_game.p8v_rowTargets,x
             dex
             bpl _clear
+            ldx #39
+        _clearColumns
+            sta p8b_game.p8v_colTargets,x
+            dex
+            bpl _clearColumns
             ldx #0
         _drones
             lda p8b_game.p8v_hp,x
             beq _noDrone
             ldy p8b_game.p8v_ey,x
             sta p8b_game.p8v_rowTargets,y
+            ldy p8b_game.p8v_ex,x
+            sta p8b_game.p8v_colTargets,y
         _noDrone
             inx
             cpx p8b_game.p8v_droneLimit
@@ -88,6 +98,8 @@ hot {
             beq _noRailPod
             ldy p8b_game.p8v_railPodY,x
             sta p8b_game.p8v_rowTargets,y
+            ldy p8b_game.p8v_railPodX,x
+            sta p8b_game.p8v_colTargets,y
         _noRailPod
             dex
             bpl _railPods
@@ -97,6 +109,8 @@ hot {
             beq _noPod
             ldy p8b_game.p8v_dy,x
             sta p8b_game.p8v_rowTargets,y
+            ldy p8b_game.p8v_dx,x
+            sta p8b_game.p8v_colTargets,y
         _noPod
             dex
             bpl _pods
@@ -106,6 +120,8 @@ hot {
             beq _noBolt
             ldy p8b_game.p8v_by,x
             sta p8b_game.p8v_rowTargets,y
+            ldy p8b_game.p8v_bx,x
+            sta p8b_game.p8v_colTargets,y
         _noBolt
             dex
             bpl _bolts
