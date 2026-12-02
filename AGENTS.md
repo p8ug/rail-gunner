@@ -140,7 +140,8 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
   It needs p8p8 0.8.0 or later, which has the `snes` target, with
   `snes.map_changed`, `snes.font` and the `snessave` module.
 - Read `.context/snes_sdk.md` before changing it.
-- It is built with **two** directories: `-srcdirs src:src/snes:src/nes`.
+- It is built with **two** directories of its own and the processor's:
+  `-srcdirs src:src/snes:src/nes:src/6502`.
   What `src/snes/` does not have is the NES version's: `pages.p8`,
   `screens_platform.p8`, `text.p8` and `music_platform.p8`, since both
   pictures are 32 tiles wide and the arena is 30 columns on both.  So a
@@ -174,9 +175,9 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
   and `src/68000/`.  It is not part of `make`, `make check` or `make test`,
   and no release has it.  It needs p8p8 0.9.0 or later, which has the
   `genesis` target, and `vasmm68k_mot` and `vlink`, which the compiler
-  runs and p8p8 does not come with.  CI builds them for a pull request
-  (`.github/workflows/ci.yml`) and then builds the Genesis version and
-  looks at its image; the release workflow does neither.
+  runs and p8p8 does not come with.  Both workflows build them
+  (`gillham/vbcc_vasm_vlink`), and CI fails when the Genesis version is
+  not built; no release has its image.
 - Read `.context/genesis_sdk.md` before changing it.
 - **All of it is Prog8**, on purpose: it is also there to measure the
   compiler's 68000 code.  Do not write 68000 assembly for speed without
@@ -353,9 +354,9 @@ for its speed, pause, the end of a game and the saved scores.
 - A change to `src/nes/pages.p8`, `screens_platform.p8` or `text.p8`
   changes the pages of the NES and the SNES version: run both.
 - CI (`tools/ci/build.sh`, for every pull request and release) runs
-  `make check test` and `make test-nes test-snes`, and fails when the NES
-  or the SNES image is not built.  It has no emulator: the SNES version is only
-  built there.  CI does not replace `make test-snes` with MAME, the speed
+  `make check test` and `make test-nes test-snes test-genesis`, and fails
+  when the NES, the SNES or the Genesis image is not built.  It has no
+  emulator: the SNES and the Genesis version are only built there.  CI does not replace `make test-snes` with MAME, the speed
   measurements or playing the game.
 
 Ask before changing any of the tests.

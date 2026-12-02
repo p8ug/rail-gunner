@@ -73,7 +73,7 @@ make snes         # build/snes/rail_gunner.sfc
 
 It needs p8p8 0.8.0 or later, one with the `snes` target and its `snessave` module. The image is a 32 KB cartridge ("LoROM") with 2 KB of RAM and a battery for the high scores; it runs in a SNES emulator and from a flash cartridge.
 
-It is built with the NES version's directory behind its own (`-srcdirs src:src/snes:src/nes`): the pages of text, the HUD and the text routines are the NES version's files, as both pictures are 32 tiles wide. What differs from the NES version:
+It is built with the NES version's directory behind its own (`-srcdirs src:src/snes:src/nes:src/6502`): the pages of text, the HUD and the text routines are the NES version's files, as both pictures are 32 tiles wide. What differs from the NES version:
 
 - The picture is 28 rows of tiles, the game's rows 1 to 28: the HUD's two lines are the first and the last.
 - Everything is tiles of the background, the ship and the shots too, in the X16's sixteen colours, with the X16's grid of lines under the arena.
@@ -121,7 +121,7 @@ The speed of a game varies by several points with what happens in it: `--step 11
 
 ## Tests
 
-CI (`.github/workflows/ci.yml`, for every pull request, and the release workflow) runs `sh tools/ci/build.sh`: `make check test` and the offline X16 build, and `make test-nes test-snes` (the script names the p8p8 release that it downloads; it fails when the NES or the SNES image is not built, so a release is not made without them). CI has no emulator and no console's ROM, so the SNES version is only built there and its header checked; `make test-snes` with MAME, the speed measurements and `tools/snes/hear.py` are for a developer's computer.
+CI (`.github/workflows/ci.yml`, for every pull request, and the release workflow) runs `sh tools/ci/build.sh`: `make check test` and the offline X16 build, and `make test-nes test-snes test-genesis` (the script names the p8p8 release that it downloads; it fails when the NES, the SNES or the Genesis image is not built, so a release is not made without them; both workflows build the Genesis version's assembler and linker first, and no release includes its image). CI has no emulator and no console's ROM, so the SNES version is only built there and its header checked; `make test-snes` with MAME, the speed measurements and `tools/snes/hear.py` are for a developer's computer.
 
 `make test` builds both versions, builds `build/gth` from `tools/gametank/gth.cpp` with the C++ compiler (`CXX`, by default `c++`), and runs `tests/gametank_test.py`: the GameTank image runs in `gth`, a GameTank without a window, and what the test finds is compared with `tests/expected/gametank.txt`. It needs Python 3 and takes about 20 seconds. The X16 version is only built.
 
