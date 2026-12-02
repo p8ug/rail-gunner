@@ -30,7 +30,7 @@ jobs:
           git checkout --detach FETCH_HEAD
 
       # The Genesis version's assembler and linker: tools/ci/build.sh builds
-      # the Genesis version too (no release has it) and fails without them.
+      # the Genesis version and fails without them.
       - name: vasm and vlink
         uses: gillham/vbcc_vasm_vlink@6a512862797faf8b8ea5be72a0ed23aefa0973ff
 
@@ -44,12 +44,13 @@ jobs:
           cp build/RAILGUN.PRG assets/
           cp build/gametank/rail_gunner.gtr assets/
           cp build/gametank/rail_gunner-flash.gtr assets/
-          # (a release has all four versions: a missing image stops it here)
+          # (a release has all five versions: a missing image stops it here)
           cp build/nes/rail_gunner.nes assets/
           cp build/snes/rail_gunner.sfc assets/
-          (cd assets && zip -q "$stem.zip" RAILGUN.PRG rail_gunner.gtr rail_gunner-flash.gtr rail_gunner.nes rail_gunner.sfc)
+          cp build/genesis/rail_gunner.gen assets/
+          (cd assets && zip -q "$stem.zip" RAILGUN.PRG rail_gunner.gtr rail_gunner-flash.gtr rail_gunner.nes rail_gunner.sfc rail_gunner.gen)
           zip -q "assets/$stem.zip" README.md LICENSE BUILD.md CONTRIBUTOR.md tools/UPSTREAM.md \
-            docs/NES-Version.md docs/SNES-Version.md docs/wiki/*.md
+            docs/NES-Version.md docs/SNES-Version.md docs/Genesis-Version.md docs/wiki/*.md
           git archive --format=zip --prefix="$stem-Build/" --output="assets/$stem-Build.zip" HEAD
           unzip -tq "assets/$stem.zip"
           unzip -tq "assets/$stem-Build.zip"

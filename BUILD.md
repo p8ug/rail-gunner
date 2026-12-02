@@ -95,7 +95,7 @@ python3 tools/snes/hear.py                               # MAME's recording of t
 
 ## Genesis
 
-A version for the Sega Genesis (Mega Drive) is being made on the same game code. It is not part of `make` or of a release.
+The Sega Genesis (Mega Drive) port uses the shared game code. Run `make genesis` to build the cartridge image included in releases as of 1.3.0.
 
 ```sh
 make genesis      # build/genesis/rail_gunner.gen
@@ -121,7 +121,7 @@ The speed of a game varies by several points with what happens in it: `--step 11
 
 ## Tests
 
-CI (`.github/workflows/ci.yml`, for every pull request, and the release workflow) runs `sh tools/ci/build.sh`: `make check test` and the offline X16 build, and `make test-nes test-snes test-genesis` (the script names the p8p8 release that it downloads; it fails when the NES, the SNES or the Genesis image is not built, so a release is not made without them; both workflows build the Genesis version's assembler and linker first, and no release includes its image). CI has no emulator and no console's ROM, so the SNES version is only built there and its header checked; `make test-snes` with MAME, the speed measurements and `tools/snes/hear.py` are for a developer's computer.
+CI (`.github/workflows/ci.yml`, for every pull request, and the release workflow) runs `sh tools/ci/build.sh`: `make check test` and the offline X16 build, and `make test-nes test-snes test-genesis` (the script names the p8p8 release that it downloads; it fails when the NES, the SNES or the Genesis image is not built, so a release is not made without them; both workflows build the Genesis version's assembler and linker first). CI has no emulator and no console's ROM, so the SNES version is only built there and its header checked; `make test-snes` with MAME, the speed measurements and `tools/snes/hear.py` are for a developer's computer.
 
 `make test` builds both versions, builds `build/gth` from `tools/gametank/gth.cpp` with the C++ compiler (`CXX`, by default `c++`), and runs `tests/gametank_test.py`: the GameTank image runs in `gth`, a GameTank without a window, and what the test finds is compared with `tests/expected/gametank.txt`. It needs Python 3 and takes about 20 seconds. The X16 version is only built.
 

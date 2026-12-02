@@ -11,7 +11,7 @@
 # nes` and `make snes` stop when the p8p8 that is named here cannot build
 # them: tools/check_library.py; 0.8.0 is the first that can).
 #
-# The Genesis version, which no release has, is built and its image looked
+# The Genesis version is built and its image looked
 # at too.  The compiler runs the 68000's assembler and linker for it
 # (vasmm68k_mot and vlink), which p8p8 does not come with: both workflows
 # build them first (gillham/vbcc_vasm_vlink), and this fails without them.
