@@ -40,11 +40,12 @@ lifeField {
         video.cell(x, y, video.CELL, 13)
     }
 
-    sub seed(ubyte x, ubyte y, ubyte count, uword shape, bool mirrorX, bool mirrorY) {
+    ; (the shape is a pointer, not a uword: an address is not 16 bits on every machine)
+    sub seed(ubyte x, ubyte y, ubyte count, ^^ubyte shape, bool mirrorX, bool mirrorY) {
         ubyte i
         for i in 0 to count-1 {
-            ubyte col = peek(shape + i) & 15
-            ubyte row = peek(shape + i) >> 4
+            ubyte col = shape[i] & 15
+            ubyte row = shape[i] >> 4
             if mirrorX {
                 col = 2 - col
             }

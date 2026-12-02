@@ -1,5 +1,5 @@
-"""The checks that the NES and the SNES version share: tests/nes_test.py and
-tests/snes_test.py give them a machine to run on.
+"""The checks that the NES, the SNES and the Genesis version share: tests/nes_test.py,
+tests/snes_test.py and tests/genesis_test.py give them a machine to run on.
 
 They are the checks of tests/gametank_test.py, as far as these machines can
 be asked: the pages of the menu, the settings, the demo, a short game in
@@ -15,7 +15,7 @@ import shutil
 import tempfile
 from pathlib import Path
 
-BOOT = 90               # frames until the title page waits
+BOOT = 90               # frames until the title page waits (a machine may have its own)
 INTRO = 84              # from the button to play, past the wave's banner
 STEERING = [("FIRE",), ("FIRE", "LEFT"), ("FIRE",), ("FIRE", "RIGHT"),
             ("FIRE", "UP"), ("FIRE", "RIGHT"), ("FIRE", "DOWN"), ("FIRE", "LEFT")]
@@ -29,6 +29,10 @@ class Machine:
     """What the two harnesses have in common.  A subclass has execute(), which runs
     the program for self.frame frames with self.events and returns, for every frame,
     the bytes at the watched addresses, and the CRC of the screen at the end."""
+
+    BOOT = BOOT             # frames until the title page waits
+    BIG_ENDIAN = False      # a 68000 has a number's high byte first
+    BACK = "SELECT"         # the button that goes back (the Genesis has no Select)
 
     def __init__(self, save=None):
         self.events = []        # (frame, "pad", buttons) or (frame, "poke", address, value)
@@ -55,7 +59,8 @@ class Machine:
 
     def poke(self, name, value, count=1):
         for n in range(count):
-            self.events.append((self.frame + 1, "poke", self.address(name) + n, (value >> (8 * n)) & 255))
+            shift = 8 * (count - 1 - n) if self.BIG_ENDIAN else 8 * n
+            self.events.append((self.frame + 1, "poke", self.address(name) + n, (value >> shift) & 255))
 
     def rows(self, *names):
         """The named bytes after every frame up to now (name, or (name, offset))."""
@@ -65,7 +70,7 @@ class Machine:
     def peek(self, name, count=1, offset=0):
         """A variable as a number: count bytes, the low byte first."""
         row = self.rows(*[(name, offset + n) for n in range(count)])[-1]
-        return int.from_bytes(bytes(row), "little")
+        return int.from_bytes(bytes(row), "big" if self.BIG_ENDIAN else "little")
 
     def crc(self):
         return "%08x" % self.execute([])[1]
@@ -99,7 +104,11 @@ class Machine:
             if a[1] or a[2] or b[1] or b[2]:
                 continue
             playing += 1
-            ticks += 1 if a[0] != b[0] else 0
+            # (the count of ticks is looked at once a frame: it has moved by two when
+            # the tick before began just after its frame was looked at; it begins
+            # anew with a wave, which is no tick)
+            step = (b[0] - a[0]) & 255
+            ticks += step if step <= 2 else 1
         return ticks, playing
 
     def ticks(self, start, end):
@@ -118,7 +127,7 @@ class Machine:
 
 def pages(new):
     m = new()
-    m.run(BOOT)
+    m.run(m.BOOT)
     title = m.crc()
     print("title page:", title)
     m.tap("DOWN", 5)
@@ -142,8 +151,8 @@ def pages(new):
     m.tap("DOWN")
     m.tap("RIGHT", 3)
     print("starting wave changed:", yes(m.peek("game.selectedWave", 2) == 4))
-    m.tap("SELECT")
-    print("SELECT does not leave the title page:", yes(m.peek("game.menuPage") == 0))
+    m.tap(m.BACK)
+    print("%s does not leave the title page:" % m.BACK, yes(m.peek("game.menuPage") == 0))
 
     # nothing pressed for 12 seconds: the demo
     m.tap("LEFT", 3)
@@ -162,7 +171,7 @@ def play(new, games, also=None):
     also(machine, start): more words for a game's line."""
     for wave, mode, name, percent in games:
         m = new()
-        m.run(BOOT)
+        m.run(m.BOOT)
         m.start_game(wave, mode)
         start = m.frame
         ticks, playing = m.play(900)
@@ -175,7 +184,7 @@ def play(new, games, also=None):
 
 def pause(new, title):
     m = new()
-    m.run(BOOT)
+    m.run(m.BOOT)
     m.start_game(1, 0)
     a = m.frame
     m.run(60)
@@ -186,9 +195,9 @@ def pause(new, title):
     c = m.frame
     m.run(60)
     print("START pauses and resumes:", yes(m.ticks(a, a + 60) > 30 and m.ticks(b, b + 60) < 10 and m.ticks(c, c + 60) > 30))
-    m.tap("SELECT")
+    m.tap(m.BACK)
     m.run(20)
-    print("SELECT returns to the title page:", yes(m.crc() == title and m.ticks(m.frame - 15, m.frame) == 0))
+    print("%s returns to the title page:" % m.BACK, yes(m.crc() == title and m.ticks(m.frame - 15, m.frame) == 0))
     m.close()
 
 
@@ -196,7 +205,7 @@ def saving(new, save, garbage):
     """save: a file's name for the battery; garbage: what a battery holds that was never saved to."""
     Path(save).unlink(missing_ok=True)
     m = new()
-    m.run(BOOT)
+    m.run(m.BOOT)
     m.lose_a_game(12345)
     print("the game ends:", yes(m.peek("game.ships") == 0))
     print("results page:", m.crc())
@@ -209,7 +218,7 @@ def saving(new, save, garbage):
     m.close()
 
     m = new(save)
-    m.run(BOOT)
+    m.run(m.BOOT)
     print("score still there after a restart:", yes(m.peek("scores.points", 4) == 12345))
     m.lose_a_game(54321)
     m.tap("FIRE")
@@ -218,14 +227,14 @@ def saving(new, save, garbage):
     m.close()
 
     m = new(save)
-    m.run(BOOT)
+    m.run(m.BOOT)
     print("both scores after a restart, the higher first:",
           yes(m.peek("scores.points", 4) == 54321 and m.peek("scores.points", 4, 4) == 12345))
     m.close()
 
     Path(save).write_bytes(garbage)
     m = new(save)
-    m.run(BOOT)
+    m.run(m.BOOT)
     print("a battery that was never saved to is an empty table:", yes(m.peek("scores.points", 4) == 0))
     m.lose_a_game(777)
     m.tap("FIRE")

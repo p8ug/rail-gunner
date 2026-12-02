@@ -3,12 +3,16 @@
 
     python3 tools/check_image.py build/nes/rail_gunner.nes
     python3 tools/check_image.py build/snes/rail_gunner.sfc
+    python3 tools/check_image.py build/genesis/rail_gunner.gen
 
 .nes: the iNES header says MMC1, 256 KB of program, no picture ROM and a
 battery, the file is that long, and the reset vector is in the last bank.
 .sfc: the file is 32 KB or 256 KB, the header in the ROM says LoROM, fast,
 with RAM and a battery, names the cartridge RAIL GUNNER, its checksum is
-the file's, and the reset vector is in the ROM.  It prints a line and fails when one of these is not so.
+the file's, and the reset vector is in the ROM.
+.gen: the file is a power of two long, the header says SEGA, names the
+cartridge RAIL GUNNER, has RAM with a battery, and its checksum is the
+file's.  It prints a line and fails when one of these is not so.
 """
 import sys
 from pathlib import Path
@@ -56,10 +60,28 @@ def snes(data):
     return wrong
 
 
+def genesis(data):
+    wrong = []
+    if len(data) < 131072 or len(data) & (len(data) - 1):
+        return ["the file is %d bytes" % len(data)]
+    if data[0x100:0x104] != b"SEGA":
+        return ["no SEGA at $100"]
+    for at in (0x120, 0x150):
+        name = data[at:at + 48].decode("ascii", "replace").rstrip()
+        if name != "RAIL GUNNER":
+            wrong.append("the cartridge's name at $%x is '%s'" % (at, name))
+    if data[0x1b0:0x1b2] != b"RA":
+        wrong.append("the header says no RAM with a battery (the genesissave module)")
+    words = sum(int.from_bytes(data[at:at + 2], "big") for at in range(0x200, len(data), 2)) & 0xffff
+    if words != int.from_bytes(data[0x18e:0x190], "big"):
+        wrong.append("the header's checksum is not the file's")
+    return wrong
+
+
 def main():
     path = Path(sys.argv[1])
     data = path.read_bytes()
-    wrong = nes(data) if path.suffix == ".nes" else snes(data)
+    wrong = {".nes": nes, ".sfc": snes, ".gen": genesis}[path.suffix](data)
     if wrong:
         sys.exit("%s: %s" % (path, "; ".join(wrong)))
     print("%s: %d KB, the cartridge's header is as it should be" % (path, len(data) // 1024))

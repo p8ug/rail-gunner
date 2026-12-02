@@ -26,13 +26,15 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
 - This project is Rail Gunner, a game written in the Prog8 programming
   language for two machines: the Commander X16 (`-target cx16`) and the
   GameTank (`-target gametank`).  `README.md` describes the game.
-  Two more versions are being made: for the NES with the MMC1
-  (`-target nesmmc1`) and for the SNES (`-target snes`).  See "The NES
-  version" and "The SNES version" below.
-- Use upstream p8p8 0.8.0 (`p8c`) and 64tass for all four versions and
+  Three more versions are being made: for the NES with the MMC1
+  (`-target nesmmc1`), for the SNES (`-target snes`) and for the Sega
+  Genesis (`-target genesis`).  See "The NES version", "The SNES version"
+  and "The Genesis version" below.
+- Use upstream p8p8 0.9.0 (`p8c`) and 64tass for all four versions and
   for releases: it is what CI downloads (`tools/ci/build.sh`).  The X16
   and the GameTank version build with 0.7.0 too; the NES and the SNES
-  version need 0.8.0. The bundled p8p8 0.6.0 in `build.sh` and `build.cmd`
+  version need 0.8.0, the Genesis version 0.9.0 (release 1.2.0 was built
+  with 0.8.0, which makes the same X16 program). The bundled p8p8 0.6.0 in `build.sh` and `build.cmd`
   supports the offline X16 build. GameTank uses p8p8's `gametank` target and
   overlays. Use `prog8c -libsearch` and the reference files to look up the
   Prog8 standard library.
@@ -69,12 +71,21 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
   `%import input_platform`.  Both directories (and `src/nes/`; `src/snes/` with `src/nes/` behind it) have the same set: `video`,
   `screens`, `input`, `audio`, `music`, `storage` and `target`.  A routine
   that the game calls has to be in both, with the same parameters.
-- `-srcdirs` always includes `src` plus only the current target's
-  directory, so the right `_platform.p8` is picked up:
-  `-srcdirs src:src/cx16` with `-target cx16`, `-srcdirs src:src/gametank`
-  with `-target gametank`.
+- `-srcdirs` always includes `src`, the current target's directory, so
+  that the right `_platform.p8` is picked up, and the directory of its
+  processor: `-srcdirs src:src/cx16:src/6502` with `-target cx16`,
+  `-srcdirs src:src/gametank:src/6502` with `-target gametank`.  Copy the
+  `PCCARGS*` variables of the `Makefile`.
+- `src/game.p8` has no assembly.  The routines of the game that are
+  assembly on a 6502 (looking for what is in a cell, erasing what moves,
+  a blast's targets) are the block `hot` in `src/6502/game_hot.p8`, and
+  the same routines in Prog8 in `src/68000/game_hot.p8`, for the Genesis.
+  A change to one needs its counterpart in the other.
+- An address is not 16 bits on every machine: a parameter that takes
+  `&array` is `^^ubyte`, not `uword` (16 bits on a 6502, 32 on the 68000).
 - A change to `src/game.p8` or `src/scores.p8` changes both versions (and
-  the NES and SNES versions: `make nes snes`): build and check both.  Assembly there names the virtual registers
+  the NES, SNES and Genesis versions: `make nes snes genesis`): build and
+  check both.  Assembly there names the virtual registers
   (`cx16.r0L`), never their addresses, which differ between the machines.
 - On the GameTank the game is in a bank of the cartridge
   (`src/gametank/target_platform.p8` says what is where).  Read
@@ -129,7 +140,8 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
   It needs p8p8 0.8.0 or later, which has the `snes` target, with
   `snes.map_changed`, `snes.font` and the `snessave` module.
 - Read `.context/snes_sdk.md` before changing it.
-- It is built with **two** directories: `-srcdirs src:src/snes:src/nes`.
+- It is built with **two** directories of its own and the processor's:
+  `-srcdirs src:src/snes:src/nes:src/6502`.
   What `src/snes/` does not have is the NES version's: `pages.p8`,
   `screens_platform.p8`, `text.p8` and `music_platform.p8`, since both
   pictures are 32 tiles wide and the arena is 30 columns on both.  So a
@@ -156,6 +168,42 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
   speed of a game.  `tools/snes/hear.py` compares MAME's recording of the
   sound with the MIDI (it needs numpy, and is not part of the tests).
   Measure after a change to anything that runs every tick.
+
+## The Genesis version
+
+- `make genesis` builds `build/genesis/rail_gunner.gen` from `src/genesis/`
+  and `src/68000/`.  It is not part of `make`, `make check` or `make test`,
+  and no release has it.  It needs p8p8 0.9.0 or later, which has the
+  `genesis` target, and `vasmm68k_mot` and `vlink`, which the compiler
+  runs and p8p8 does not come with.  Both workflows build them
+  (`gillham/vbcc_vasm_vlink`), and CI fails when the Genesis version is
+  not built; no release has its image.
+- Read `.context/genesis_sdk.md` before changing it.
+- **All of it is Prog8**, on purpose: it is also there to measure the
+  compiler's 68000 code.  Do not write 68000 assembly for speed without
+  asking.  `python3 tools/genesis/profile.py` says where the time goes,
+  by routine (`--routine NAME` for one routine's instructions), and
+  `python3 tools/genesis/genesis.py speed --wave 20` how fast a game is.
+  The speed varies by several points with what happens in the game: take
+  the mean of a few runs (`--step 110` to `190`) before saying that
+  something is faster.
+- The picture is 40 columns, so the arena is the X16's 40 and the pages
+  are the X16's (`src/genesis/screens_platform.p8`), with the Genesis's
+  buttons: A or B fires, C goes back, Start pauses.  Rows 1 to 28 of the
+  30 are seen.
+- The arena's cells are kept in RAM, and of each row the cells that
+  changed are sent after the wait for the vertical blank
+  (`video.present()`); text goes to the picture chip at once.  The video
+  block draws the drones (`video.DRAWS_DRONES`, as on the NES) and writes
+  only those that changed; the game erases and draws the rest every tick.  A 68000 has a number's high byte first: a
+  tool that writes a word of the program does too.
+- Nothing uses `genesis.on_vblank`.  A routine that is handed to it must
+  not call a subroutine that the main program also calls: a subroutine's
+  arguments and variables are there once.
+- `src/genesis/sound_data.p8` is made by `tools/genesis/make_sound.py`
+  (do not edit it): the chips' own numbers, so that the player does not
+  divide.  `tools/genesis/hear.py` compares MAME's recording with the MIDI.
+- `make test-genesis` runs its tests: see "Testing" below.
 
 ## Things to keep working
 
@@ -212,6 +260,7 @@ already cover.
 | `gametank_sdk.md`     |complete|GameTank game development: the SDK routines of the `gametank` target, with examples|
 | `nes_sdk.md`          |complete|NES game development with the `nes` and `nesmmc1` targets: the PPU, the vertical blank, banks, the save page|
 | `snes_sdk.md`         |complete|SNES game development with the `snes` target: layers, the draw queue and the maps in RAM, sprites, sound, saves, banks|
+| `genesis_sdk.md`      |complete|Genesis game development with the `genesis` target: tiles, layers, sprites, the two sound chips, saves|
 | `life_and_releases.md` |current|Life simulation and rendering constraints, two-platform validation, and release packaging|
 
 Only look in `.context/versions.md` if there is a possible compiler bug.
@@ -221,6 +270,8 @@ Read `.context/gametank_sdk.md` before writing or changing a GameTank program.
 Read `.context/nes_sdk.md` before writing or changing the NES version.
 
 Read `.context/snes_sdk.md` before writing or changing the SNES version.
+
+Read `.context/genesis_sdk.md` before writing or changing the Genesis version.
 
 ### Finding context
 - When grepping in `.prog8-reference` add `--include=*.p8` to limit the
@@ -283,9 +334,9 @@ saving the high scores to flash.  The output is compared with
   screenshot): the attract demo starts after 12 idle seconds on the title
   page and shows the arena, the HUD and play.
 
-`make test-nes` and `make test-snes` do the same for the two versions that
-are being made, with the checks of `tests/console_checks.py`, which both
-share: the pages, the settings, the demo, a game in every mode with a floor
+`make test-nes`, `make test-snes` and `make test-genesis` do the same for
+the three versions that are being made, with the checks of
+`tests/console_checks.py`, which all share: the pages, the settings, the demo, a game in every mode with a floor
 for its speed, pause, the end of a game and the saved scores.
 
 - `make test-nes` runs the NES version in `nth` (`tools/nes/nth.cpp`, built
@@ -296,12 +347,16 @@ for its speed, pause, the end of a game and the saved scores.
 - `make test-snes` checks the image's header (`tools/check_image.py`) and,
   when MAME and `SNES_ROMS` are there, runs the SNES version in MAME and
   compares with `tests/expected/snes.txt`.  About two minutes.
+- `make test-genesis` checks the image's header and, when MAME is there,
+  runs the Genesis version in MAME and compares with
+  `tests/expected/genesis.txt`.  About four minutes.  Its floors for the
+  speed are low while the compiler's 68000 code is being made faster.
 - A change to `src/nes/pages.p8`, `screens_platform.p8` or `text.p8`
-  changes the pages of both: run both.
+  changes the pages of the NES and the SNES version: run both.
 - CI (`tools/ci/build.sh`, for every pull request and release) runs
-  `make check test` and `make test-nes test-snes`, and fails when the NES
-  or the SNES image is not built.  It has no emulator: the SNES version is only
-  built there.  CI does not replace `make test-snes` with MAME, the speed
+  `make check test` and `make test-nes test-snes test-genesis`, and fails
+  when the NES, the SNES or the Genesis image is not built.  It has no
+  emulator: the SNES and the Genesis version are only built there.  CI does not replace `make test-snes` with MAME, the speed
   measurements or playing the game.
 
 Ask before changing any of the tests.

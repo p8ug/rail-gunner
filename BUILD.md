@@ -13,7 +13,7 @@ The archive includes the released binary as `RAILGUN-1.0-REFERENCE.PRG`, with SH
 
 ## GameTank
 
-`make` builds both versions with the `p8c` on the path: `build/cx16/rail_gunner.prg` and `build/gametank/rail_gunner.gtr`, the image of the 2 MB cartridge. Install [upstream p8p8 0.8.0](https://github.com/gillham/p8p8/releases/tag/v0.8.0), which also builds the NES and the SNES version (0.7.0 builds these two), and put its `bin` directory and 64tass on the path. `make run` starts the image in [GameTankEmulator](https://github.com/clydeshaffer/GameTankEmulator). Draft and stable releases include both GameTank images as separate downloads and in the runtime ZIP; releases after 1.1.0 also include the NES and the SNES image.
+`make` builds both versions with the `p8c` on the path: `build/cx16/rail_gunner.prg` and `build/gametank/rail_gunner.gtr`, the image of the 2 MB cartridge. Install [upstream p8p8 0.9.0](https://github.com/gillham/p8p8/releases/tag/v0.9.0), which also builds the NES, the SNES and the Genesis version (0.7.0 builds these two, 0.8.0 all but the Genesis version), and put its `bin` directory and 64tass on the path. `make run` starts the image in [GameTankEmulator](https://github.com/clydeshaffer/GameTankEmulator). Draft and stable releases include both GameTank images as separate downloads and in the runtime ZIP; releases after 1.1.0 also include the NES and the SNES image.
 
 The p8p8 has to be one whose GameTank startup code makes the pins outputs that change the cartridge's bank (`startup.asm` sets `VIA1DDRA`; in p8p8 since 27 November 2026). With an older one the image runs in GameTankEmulator and stops on a black screen after the logo on a console; `make test` fails with it too, on every line.
 
@@ -73,7 +73,7 @@ make snes         # build/snes/rail_gunner.sfc
 
 It needs p8p8 0.8.0 or later, one with the `snes` target and its `snessave` module. The image is a 32 KB cartridge ("LoROM") with 2 KB of RAM and a battery for the high scores; it runs in a SNES emulator and from a flash cartridge.
 
-It is built with the NES version's directory behind its own (`-srcdirs src:src/snes:src/nes`): the pages of text, the HUD and the text routines are the NES version's files, as both pictures are 32 tiles wide. What differs from the NES version:
+It is built with the NES version's directory behind its own (`-srcdirs src:src/snes:src/nes:src/6502`): the pages of text, the HUD and the text routines are the NES version's files, as both pictures are 32 tiles wide. What differs from the NES version:
 
 - The picture is 28 rows of tiles, the game's rows 1 to 28: the HUD's two lines are the first and the last.
 - Everything is tiles of the background, the ship and the shots too, in the X16's sixteen colours, with the X16's grid of lines under the arena.
@@ -93,9 +93,35 @@ python3 tools/snes/snes.py speed --wave 20 --mode 3      # the speed of a game
 python3 tools/snes/hear.py                               # MAME's recording of the sound against the MIDI
 ```
 
+## Genesis
+
+A version for the Sega Genesis (Mega Drive) is being made on the same game code. It is not part of `make` or of a release.
+
+```sh
+make genesis      # build/genesis/rail_gunner.gen
+```
+
+It needs p8p8 0.9.0 or later, which has the `genesis` target, and `vasmm68k_mot` and `vlink` on the path: the compiler runs them, and p8p8 does not come with them. The image is a 128 KB cartridge with 8 KB of RAM and a battery for the high scores; it runs in a Genesis emulator and from a flash cartridge.
+
+All of it is Prog8, the routines too that are assembly on the 6502 machines (`src/68000/game_hot.p8`): the version is also there to measure the compiler's 68000 code. [docs/Genesis-Version.md](docs/Genesis-Version.md) lists what differs from the X16 version in play.
+
+`src/genesis/sound_data.p8` is checked in; `python3 tools/genesis/make_sound.py` makes it again.
+
+`make test-genesis` looks at the image's header (`tools/check_image.py`), and runs `tests/genesis_test.py` in MAME when MAME is there: the same checks as the NES and the SNES version's, compared with `tests/expected/genesis.txt`, in about four minutes. MAME's `genesis` machine needs no ROM file. The tools run the image the same way:
+
+```sh
+python3 tools/genesis/genesis.py shot build/genesis/title.png   # a picture of a page
+python3 tools/genesis/genesis.py speed --wave 20 --mode 3       # the speed of a game
+python3 tools/genesis/profile.py --wave 20                      # where the time goes, by routine
+python3 tools/genesis/profile.py --routine video.cell           # one routine's instructions, and their cycles
+python3 tools/genesis/hear.py                                   # MAME's recording of the sound against the MIDI
+```
+
+The speed of a game varies by several points with what happens in it: `--step 110` to `--step 190` changes the steering, and the mean of a few is what to compare.
+
 ## Tests
 
-CI (`.github/workflows/ci.yml`, for every pull request, and the release workflow) runs `sh tools/ci/build.sh`: `make check test` and the offline X16 build, and `make test-nes test-snes` (the script names the p8p8 release that it downloads; it fails when the NES or the SNES image is not built, so a release is not made without them). CI has no emulator and no console's ROM, so the SNES version is only built there and its header checked; `make test-snes` with MAME, the speed measurements and `tools/snes/hear.py` are for a developer's computer.
+CI (`.github/workflows/ci.yml`, for every pull request, and the release workflow) runs `sh tools/ci/build.sh`: `make check test` and the offline X16 build, and `make test-nes test-snes test-genesis` (the script names the p8p8 release that it downloads; it fails when the NES, the SNES or the Genesis image is not built, so a release is not made without them; both workflows build the Genesis version's assembler and linker first, and no release includes its image). CI has no emulator and no console's ROM, so the SNES version is only built there and its header checked; `make test-snes` with MAME, the speed measurements and `tools/snes/hear.py` are for a developer's computer.
 
 `make test` builds both versions, builds `build/gth` from `tools/gametank/gth.cpp` with the C++ compiler (`CXX`, by default `c++`), and runs `tests/gametank_test.py`: the GameTank image runs in `gth`, a GameTank without a window, and what the test finds is compared with `tests/expected/gametank.txt`. It needs Python 3 and takes about 20 seconds. The X16 version is only built.
 

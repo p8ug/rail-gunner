@@ -180,7 +180,10 @@ def main():
             continue
         playing += 1
         if a[0] != b[0]:
-            ticks += 1
+            # (two when the tick before began just after its frame was looked at; the
+            # count begins anew with a wave, which is no tick)
+            step = (b[0] - a[0]) & 255
+            ticks += step if step <= 2 else 1
             run_length = 0
         else:
             run_length += 1

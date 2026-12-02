@@ -6,6 +6,7 @@
 ;   audio    sound effects
 ;   music    the soundtrack
 ;   storage  where the high scores are kept (used by scores)
+%import game_hot
 %import syslib
 %import video_platform
 %import input_platform
@@ -169,6 +170,8 @@ game {
     ubyte lifeCursor, lifeFront, lifeLastColumn, lifePreview
     ubyte[3] letters
     ubyte[30] rowTargets            ; not zero: a shot could hit something in this row
+    ubyte[40] colTargets            ; and in this column: a shot looks only where both say so
+    bool blastDue                   ; a drone's blast is pending: resolveBlasts() has work
 
     sub run() {
         input.init()
@@ -549,54 +552,6 @@ game {
         ammoDirty = false
     }
 
-    asmsub eraseObjects() clobbers(A, X, Y) {
-        %asm {{
-            ; The VERA address bank and increment were set by video.setup.
-            lda p8b_game.p8v_px
-            ldy p8b_game.p8v_py
-            jsr p8b_game.p8s_restoreCell
-            ; (a machine whose video block draws the drones erases those that
-            ; moved itself, but for the Life modes, whose cells are under them)
-            .if p8b_video.p8c_DRAWS_DRONES != 0
-            lda p8b_game.p8v_fieldMode
-            beq _dronesKept
-            .endif
-            #p8b_gamemacros.eraseSlots p8b_game.p8v_hp, p8b_game.p8v_ex, p8b_game.p8v_ey, p8b_game.p8v_droneLimit, p8b_game.p8s_restoreCell
-        _dronesKept
-            .if p8b_video.p8c_SHOTS_ARE_SPRITES == 0
-            #p8b_gamemacros.eraseSlots p8b_game.p8v_sx, p8b_game.p8v_sx, p8b_game.p8v_sy,  #p8b_game.p8c_PULSES, p8b_game.p8s_restoreCell
-            #p8b_gamemacros.eraseSlots p8b_game.p8v_bx, p8b_game.p8v_bx, p8b_game.p8v_by,  #p8b_game.p8c_BOLTS, p8b_game.p8s_restoreCell
-            .endif
-            #p8b_gamemacros.eraseSlots p8b_game.p8v_life, p8b_game.p8v_dx, p8b_game.p8v_dy,  #p8b_game.p8c_DROPS, p8b_game.p8s_restoreCell
-            rts
-        }}
-    }
-
-    ; Called by the object erase loops with X and Y live.
-    asmsub restoreCell(ubyte x @A, ubyte y @Y) clobbers(A) {
-        %asm {{
-            pha
-            lda p8v_fieldMode
-            beq _blank
-            pla
-            sta p8v_restoreX
-            sty p8v_restoreY
-            txa                     ; (not phx: one of the machines has a 6502)
-            pha
-            tya
-            pha
-            jsr p8s_restoreLifeCell
-            pla
-            tay
-            pla
-            tax
-            rts
-        _blank
-            pla
-            jmp p8b_video.p8s_background
-        }}
-    }
-
     ubyte @shared restoreX, restoreY
     sub restoreLifeCell() {
         if lifeField.occupied(restoreX, restoreY) {
@@ -831,9 +786,9 @@ game {
         phase++
         video.setup()
         video.buffering = true
-        eraseObjects()
+        hot.eraseObjects()
         if refillX != 0 {
-            restoreCell(refillX, refillY)
+            hot.restoreCell(refillX, refillY)
         }
         if lifePreview != 0 {
             drawLifePreview(true)
@@ -841,16 +796,16 @@ game {
         ubyte railSlot
         for railSlot in 0 to RAIL_PODS-1 {
             if railPodAge[railSlot] != 0 {
-                restoreCell(railPodX[railSlot], railPodY[railSlot])
+                hot.restoreCell(railPodX[railSlot], railPodY[railSlot])
             }
         }
         if railShotActive {
-            restoreCell(railShotX, railShotY)
+            hot.restoreCell(railShotX, railShotY)
         }
         ubyte spark
         for spark in 0 to IMPACTS-1 {
             if sparkLife[spark] != 0 {
-                restoreCell(sparkX[spark], sparkY[spark])
+                hot.restoreCell(sparkX[spark], sparkY[spark])
                 if not fieldMode and sparkLife[spark] > 4 {
                     impactFragments(spark, true)
                 }
@@ -1074,9 +1029,14 @@ game {
 
     sub pulses() {
         ubyte i
-        markRows()
+        bool marked = false
         for i in 0 to PULSES-1 {
             if sx[i] != 0 {
+                if not marked {
+                    ; (only a shot asks, so nothing is noted when none flies)
+                    hot.markRows()
+                    marked = true
+                }
                 hitCell(i)
                 if sx[i] != 0 {
                     movePulse(i)
@@ -1111,10 +1071,10 @@ game {
             dropPod(x, y)
             return
         }
-        if rowTargets[y] == 0 {
+        if rowTargets[y] == 0 or colTargets[x] == 0 {
             return
         }
-        ubyte i = railPodAt(x, y, shootableX)
+        ubyte i = hot.railPodAt(x, y, shootableX)
         if i != $ff {
             impact(x, y)
             ubyte age = railPodAge[i]
@@ -1136,7 +1096,7 @@ game {
             return
         }
         if shootableX {
-            i = boltAt(x, y)
+            i = hot.boltAt(x, y)
             if i != $ff {
                 bx[i] = 0
                 sx[shotIndex] = 0
@@ -1145,7 +1105,7 @@ game {
                 return
             }
         }
-        i = droneAt(x, y)
+        i = hot.droneAt(x, y)
         if i != $ff {
             sx[shotIndex] = 0
             if charge[shotIndex] == 0 {
@@ -1164,7 +1124,7 @@ game {
             }
             return
         }
-        i = podAt(x, y)
+        i = hot.podAt(x, y)
         if i != $ff {
             ; A pilot standing on a green pod can still collect it while firing.
             if life[i] > POD_MORPH and x == px and y == py {
@@ -1172,160 +1132,6 @@ game {
             }
             hitPod(shotIndex, i)
         }
-    }
-
-    ; Most rows that a shot crosses are empty, and looking for a target in each
-    ; of them is most of the work of a busy tick.  So note once, before the shots
-    ; move, which rows have anything that a shot could hit.  While the shots are
-    ; moved nothing changes rows: a wreck leaves its pod and its shards in its
-    ; own cell, and a blast is resolved afterwards.
-    asmsub markRows() clobbers(A, X, Y) {
-        %asm {{
-            ldx #29
-            lda #0
-        _clear
-            sta p8v_rowTargets,x
-            dex
-            bpl _clear
-            ldx #0
-        _drones
-            lda p8v_hp,x
-            beq _noDrone
-            ldy p8v_ey,x
-            sta p8v_rowTargets,y
-        _noDrone
-            inx
-            cpx p8v_droneLimit
-            bcc _drones
-            ldx #p8c_RAIL_PODS-1
-        _railPods
-            lda p8v_railPodAge,x
-            beq _noRailPod
-            ldy p8v_railPodY,x
-            sta p8v_rowTargets,y
-        _noRailPod
-            dex
-            bpl _railPods
-            ldx #p8c_DROPS-1
-        _pods
-            lda p8v_life,x
-            beq _noPod
-            ldy p8v_dy,x
-            sta p8v_rowTargets,y
-        _noPod
-            dex
-            bpl _pods
-            ldx #p8c_BOLTS-1
-        _bolts
-            lda p8v_bx,x
-            beq _noBolt
-            ldy p8v_by,x
-            sta p8v_rowTargets,y
-        _noBolt
-            dex
-            bpl _bolts
-            rts
-        }}
-    }
-
-    ; These scans run twice per live pulse. Check rows first and preserve slot
-    ; order when cells are shared. Only the player can target falling charges.
-    asmsub railPodAt(ubyte x @R0, ubyte y @R1, bool includeCharge @Y) clobbers(X) -> ubyte @A {
-        %asm {{
-            ldx #0
-        _loop
-            lda p8b_game.p8v_railPodY,x
-            cmp cx16.r1L
-            bne _next
-            lda p8b_game.p8v_railPodX,x
-            cmp cx16.r0L
-            bne _next
-            lda p8b_game.p8v_railPodAge,x
-            beq _next
-            cmp #p8b_game.p8c_RAIL_POD_CHARGE
-            bcc _found
-            cpy #0
-            bne _found
-        _next
-            inx
-            cpx #p8b_game.p8c_RAIL_PODS
-            bcc _loop
-            lda #$ff
-            rts
-        _found
-            txa
-            rts
-        }}
-    }
-
-    asmsub boltAt(ubyte x @R0, ubyte y @R1) clobbers(X) -> ubyte @A {
-        %asm {{
-            ldx #0
-        _loop
-            lda p8v_by,x
-            cmp cx16.r1L
-            bne _next
-            lda p8v_bx,x
-            cmp cx16.r0L
-            beq _found
-        _next
-            inx
-            cpx #p8c_BOLTS
-            bcc _loop
-            lda #$ff
-            rts
-        _found
-            txa
-            rts
-        }}
-    }
-
-    asmsub droneAt(ubyte x @R0, ubyte y @R1) clobbers(X) -> ubyte @A {
-        %asm {{
-            ldx #0
-        _loop
-            lda p8b_game.p8v_ey,x
-            cmp cx16.r1L
-            bne _next
-            lda p8b_game.p8v_ex,x
-            cmp cx16.r0L
-            bne _next
-            lda p8b_game.p8v_hp,x
-            bne _found
-        _next
-            inx
-            cpx p8b_game.p8v_droneLimit
-            bcc _loop
-            lda #$ff
-            rts
-        _found
-            txa
-            rts
-        }}
-    }
-
-    asmsub podAt(ubyte x @R0, ubyte y @R1) clobbers(X) -> ubyte @A {
-        %asm {{
-            ldx #0
-        _loop
-            lda p8b_game.p8v_dy,x
-            cmp cx16.r1L
-            bne _next
-            lda p8b_game.p8v_dx,x
-            cmp cx16.r0L
-            bne _next
-            lda p8b_game.p8v_life,x
-            bne _found
-        _next
-            inx
-            cpx #p8b_game.p8c_DROPS
-            bcc _loop
-            lda #$ff
-            rts
-        _found
-            txa
-            rts
-        }}
     }
 
     sub hitPod(ubyte shotIndex, ubyte podIndex) {
@@ -1351,6 +1157,7 @@ game {
         award(kind[i])
         if volatileDrone[i] {
             blastPending[i] = true
+            blastDue = true
         } else {
             dropPod(ex[i], ey[i])
         }
@@ -1402,6 +1209,10 @@ game {
     }
 
     sub resolveBlasts() {
+        if not blastDue {
+            return
+        }
+        blastDue = false
         bool found = true
         while found {
             found = false
@@ -1419,23 +1230,13 @@ game {
                     if px >= blastLeft and px < blastRight and py >= blastTop and py < blastBottom {
                         loseShip()
                     }
-                    blastTargets()
+                    hot.blastTargets()
                     if railShotActive and railShotX >= blastLeft and railShotX < blastRight and railShotY >= blastTop and railShotY < blastBottom {
                         railShotActive = false
                     }
                 }
             }
         }
-    }
-
-    asmsub blastTargets() clobbers(A, X, Y) {
-        %asm {{
-            #p8b_gamemacros.blastSlots p8v_hp, p8v_ex, p8v_ey, p8v_droneLimit, true, p8s_wreck
-            #p8b_gamemacros.blastSlots p8v_life, p8v_dx, p8v_dy, #p8c_DROPS, false, p8s_wreck
-            #p8b_gamemacros.blastSlots p8v_bx, p8v_bx, p8v_by, #p8c_BOLTS, false, p8s_wreck
-            #p8b_gamemacros.blastSlots p8v_railPodAge, p8v_railPodX, p8v_railPodY, #p8c_RAIL_PODS, false, p8s_wreck
-            rts
-        }}
     }
 
     sub dropPod(ubyte x, ubyte y) {
@@ -1450,6 +1251,9 @@ game {
             if life[j] < life[slot] {
                 slot = j
             }
+        }
+        if rowTargets[y] != 0 {
+            colTargets[x] = 1           ; a shot that comes here in this tick finds it, as before
         }
         dx[slot] = x
         dy[slot] = y
@@ -1778,7 +1582,7 @@ game {
     }
 
     sub railShotContact() {
-        if railPodAt(railShotX, railShotY, false) != $ff {
+        if hot.railPodAt(railShotX, railShotY, false) != $ff {
             railShotActive = false
             impact(railShotX, railShotY)
             audio.hit()
@@ -1793,7 +1597,7 @@ game {
         if px == railShotX and py == railShotY {
             return
         }
-        if droneAt(railShotX, railShotY) != $ff or podAt(railShotX, railShotY) != $ff {
+        if hot.droneAt(railShotX, railShotY) != $ff or hot.podAt(railShotX, railShotY) != $ff {
             return
         }
         ubyte i
@@ -2130,7 +1934,7 @@ game {
         if difficulty & 1 != 0 {
             x = XMAX + XMIN - x
         }
-        if droneAt(x, y) != $ff {
+        if hot.droneAt(x, y) != $ff {
             return
         }
         for slot in 0 to droneLimit-1 {
@@ -2311,7 +2115,7 @@ game {
         ubyte i
         for i in 0 to BOLTS-1 {
             if bx[i] != 0 {
-                if railPodAt(bx[i], by[i], false) != $ff {
+                if hot.railPodAt(bx[i], by[i], false) != $ff {
                     bx[i] = 0
                     continue
                 }
@@ -2332,7 +2136,7 @@ game {
                     bx[i] = 0
                     continue
                 }
-                if railPodAt(bx[i], by[i], false) != $ff or interceptPulse(bx[i], by[i]) {
+                if hot.railPodAt(bx[i], by[i], false) != $ff or interceptPulse(bx[i], by[i]) {
                     bx[i] = 0
                     continue
                 }
@@ -2425,62 +2229,4 @@ game {
             }
         }
     }
-}
-
-; The assembly macros of the game.  They are outside its block because on the
-; GameTank that block is in a bank of the cartridge, and there the assembler
-; has it inside a macro of its own, where a macro with parameters cannot be
-; defined.  A macro is no code: this block takes no room.
-gamemacros {
-    %option force_output
-    %asm {{
-        ; Erase the cells of the slots that are in use: \1 says which are,
-        ; \2 and \3 are their columns and rows, \4 the number of slots,
-        ; \5 the routine that erases a cell.
-        eraseSlots .macro
-            ldx #0
-        _loop
-            lda \1,x
-            beq _next
-            lda \2,x
-            ldy \3,x
-            jsr \5
-        _next
-            inx
-            cpx \4
-            bcc _loop
-        .endmacro
-
-        ; Clear the slots that are inside the blast, the same parameters;
-        ; \5 says whether a slot is a drone, which \6 wrecks.
-        blastSlots .macro
-            ldx #0
-        _loop:
-            lda \1,x
-            beq _next
-            lda \3,x
-            cmp p8b_game.p8v_blastTop
-            bcc _next
-            cmp p8b_game.p8v_blastBottom
-            bcs _next
-            lda \2,x
-            cmp p8b_game.p8v_blastLeft
-            bcc _next
-            cmp p8b_game.p8v_blastRight
-            bcs _next
-            lda #0
-            sta \1,x
-            .if \5
-                txa
-                pha
-                jsr \6
-                pla
-                tax
-            .endif
-        _next:
-            inx
-            cpx \4
-            bcc _loop
-        .endmacro
-    }}
 }

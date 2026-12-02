@@ -1,0 +1,29 @@
+title page: da6ff125
+high scores page, empty: 4781ff03
+help page: 1a84c07a
+back on the title page: yes
+mode changed: yes
+mode wraps around: yes
+starting wave changed: yes
+C does not leave the title page: yes
+demo starts: yes
+demo ends at a button: yes
+classic, wave 1: plays yes, scores yes, at least 95% of full speed yes
+classic, wave 12: plays yes, scores yes, at least 85% of full speed yes
+classic, wave 20: plays yes, scores yes, at least 70% of full speed yes
+Conway Life, wave 20: plays yes, scores yes, at least 85% of full speed yes
+HighLife, wave 20: plays yes, scores yes, at least 80% of full speed yes
+rule 30, wave 20: plays yes, scores yes, at least 65% of full speed yes
+rule 110, wave 20: plays yes, scores yes, at least 65% of full speed yes
+two drones in a cell, one moves away: the other is seen in every frame: yes
+and the one that moved is seen where it went: yes
+START pauses and resumes: yes
+C returns to the title page: yes
+the game ends: yes
+results page: f29384ff
+score in the table: yes
+saved: yes
+score still there after a restart: yes
+both scores after a restart, the higher first: yes
+a battery that was never saved to is an empty table: yes
+and is saved to: yes
