@@ -15,6 +15,8 @@ Conway Life, wave 20: plays yes, scores yes, at least 85% of full speed yes
 HighLife, wave 20: plays yes, scores yes, at least 80% of full speed yes
 rule 30, wave 20: plays yes, scores yes, at least 65% of full speed yes
 rule 110, wave 20: plays yes, scores yes, at least 65% of full speed yes
+two drones in a cell, one moves away: the other is seen in every frame: yes
+and the one that moved is seen where it went: yes
 START pauses and resumes: yes
 C returns to the title page: yes
 the game ends: yes

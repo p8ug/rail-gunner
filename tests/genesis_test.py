@@ -30,7 +30,14 @@ import console_checks as checks         # noqa: E402
 
 SAVE = ROOT / "build" / "genesis" / "test.sav"
 BUTTONS = {"FIRE": "a", "C": "c", "START": "start", "UP": "up", "DOWN": "down", "LEFT": "left", "RIGHT": "right"}
-SYMBOLS, _ = genesis.read_symbols(genesis.IMAGE)
+SYMBOLS = None          # read when a test runs: only then are MAME and the compiler needed
+
+
+def symbols():
+    global SYMBOLS
+    if SYMBOLS is None:
+        SYMBOLS, _ = genesis.read_symbols(genesis.IMAGE)
+    return SYMBOLS
 
 
 def pixels(png):
@@ -50,7 +57,7 @@ class Genesis(checks.Machine):
     BACK = "C"
 
     def address(self, name):
-        return genesis.address(SYMBOLS, name)
+        return genesis.address(symbols(), name)
 
     def execute(self, addresses):
         """Run to self.frame.  Returns the watched bytes of every frame and the CRC of
@@ -69,6 +76,45 @@ class Genesis(checks.Machine):
         return log, screen
 
 
+def shared_cell():
+    """Two drones that look the same in one cell, and one of them moves away: the
+    other is still there in the arena's map in every frame, and the one that moved
+    is where it went.  (The video block draws a drone only where its cell does not
+    show it already: the cell that is left must not take the other with it.)"""
+    m = Genesis()
+    m.run(m.BOOT)
+    m.start_game(1, 0)
+    m.run(30)
+
+    def put(name, slot, value):
+        m.events.append((m.frame + 1, "poke", m.address(name) + slot, value))
+
+    # no other drone, none comes, and the two do not move by themselves
+    m.poke("game.hp", 0, 36)
+    m.poke("game.spawnWait", 255)
+    for slot in (0, 1):
+        for name, value in (("game.kind", 1), ("game.ex", 10), ("game.ey", 10), ("game.motion", 255),
+                            ("game.volatileDrone", 0), ("game.hasLeader", 0), ("game.nextSegment", 0),
+                            ("game.lifeSource", 255), ("game.hp", 1)):
+            put(name, slot, value)
+    m.run(20)
+    put("game.ex", 1, 13)               # the second one moves; the first stays
+    moved = m.frame
+    m.run(20)
+    arena = m.peek("video.map", 4) & 0xffff
+
+    def cell(x, y):
+        return arena + (y << 7) + (x << 1)
+
+    rows = m.execute([cell(10, 10), cell(10, 10) + 1, cell(13, 10), cell(13, 10) + 1])[0]
+    stays = [(r[0] << 8) | r[1] for r in rows[moved - 15:]]
+    went = [(r[2] << 8) | r[3] for r in rows[moved + 5:]]
+    print("two drones in a cell, one moves away: the other is seen in every frame:",
+          checks.yes(stays[0] != 0 and len(set(stays)) == 1))
+    print("and the one that moved is seen where it went:", checks.yes(went[0] == stays[0] and len(set(went)) == 1))
+    m.close()
+
+
 def possible():
     return shutil.which(os.environ.get("P8P8_MAME", "mame")) is not None
 
@@ -79,6 +125,7 @@ def main():
     checks.play(Genesis, ((1, 0, "classic, wave 1", 95), (12, 0, "classic, wave 12", 85), (20, 0, "classic, wave 20", 70),
                           (20, 1, "Conway Life, wave 20", 85), (20, 2, "HighLife, wave 20", 80),
                           (20, 3, "rule 30, wave 20", 65), (20, 4, "rule 110, wave 20", 65)))
+    shared_cell()
     checks.pause(Genesis, title)
     checks.saving(Genesis, SAVE, bytes([42] + [1] * 8191))
 

@@ -91,7 +91,6 @@ video {
     ubyte[36] droneY
     uword[36] droneWord
     uword[36] droneAt                   ; where its cell is in the map
-    ubyte[36] movedSlot                 ; the slots that drawDrones() found in a new cell
     ; a drone that is not a train: its tile and shade by its kind
     uword[4] kindWord = [$0200 + TRAIN, $4000 + PATROL, $0200 + ARMORED, $6300 + SHARD]
     ubyte[BLASTS] blastX
@@ -378,84 +377,68 @@ video {
     ; else that moves in every tick and draws it again; a drone mostly
     ; stays where it is for some ticks, so a drone's cell is written only
     ; when what should be there is not: it moved, it changed, or something
-    ; that was drawn over it was erased.  A drone that moved or is gone
-    ; leaves its cell as the game's eraser would, unless something else
-    ; is there by now.  Those that moved are drawn when all the old cells
-    ; are erased: a train's segment moves into the cell of the one before it.
+    ; that was drawn over it was erased.
+    ;
+    ; First the cells that drones left (they moved, or are gone) are erased
+    ; as the game's eraser would, unless something else is there by now;
+    ; then every drone is drawn where its cell does not show it.  In that
+    ; order a drone is seen whatever left its cell: one like it that shared
+    ; the cell and moved on, or a train's segment whose cell the next one
+    ; moves into.
     sub drawDrones() {
         ubyte i, x, y
-        ubyte moved = 0
         uword value, old
         for i in 0 to 35 {
             old = droneWord[i]
-            if i >= game.droneLimit or game.hp[i] == 0 {
-                if old != 0 {
+            if old != 0 {
+                if i >= game.droneLimit or game.hp[i] == 0 or game.ex[i] != droneX[i] or game.ey[i] != droneY[i] {
                     droneWord[i] = 0
                     if peekw(map + droneAt[i]) == old {
                         hot.restoreCell(droneX[i], droneY[i])
                     }
                 }
-                continue
             }
-            ubyte kind = game.kind[i]
-            if kind == game.TRAIN {
-                value = $0300 + TRAIN               ; shade 3
-                if game.hasLeader[i] {
-                    value = $2000 + TRAIN           ; shade 4
-                }
-                if game.volatileDrone[i] {
-                    value = $4000 + TRAIN           ; shade 8
-                }
-                if game.mode == 0 and ((game.phase + i) & 8) != 0 {
-                    value += TRAIN_FLAP - TRAIN
-                }
-            } else {
-                value = kindWord[kind]
-                if game.volatileDrone[i] {
-                    value = (value & $00ff) + $4000
-                }
-            }
-            x = game.ex[i]
+        }
+        i = 0
+        while i < game.droneLimit {
             y = game.ey[i]
-            if old != 0 and x == droneX[i] and y == droneY[i] {
-                ; where it was: is it still what is seen there?
+            if game.hp[i] != 0 and y >= TOP and y < TOP + ROWS {
+                ubyte kind = game.kind[i]
+                if kind == game.TRAIN {
+                    value = $0300 + TRAIN               ; shade 3
+                    if game.hasLeader[i] {
+                        value = $2000 + TRAIN           ; shade 4
+                    }
+                    if game.volatileDrone[i] {
+                        value = $4000 + TRAIN           ; shade 8
+                    }
+                    if game.mode == 0 and ((game.phase + i) & 8) != 0 {
+                        value += TRAIN_FLAP - TRAIN
+                    }
+                } else {
+                    value = kindWord[kind]
+                    if game.volatileDrone[i] {
+                        value = (value & $00ff) + $4000
+                    }
+                }
+                x = game.ex[i]
+                if droneWord[i] == 0 {
+                    droneX[i] = x
+                    droneY[i] = y
+                    droneAt[i] = ((y as uword) << 7) + (x << 1)
+                }
+                droneWord[i] = value
                 if peekw(map + droneAt[i]) != value {
                     pokew(map + droneAt[i], value)
-                                        if x < rowFirst[y] {
+                    if x < rowFirst[y] {
                         rowFirst[y] = x
                     }
                     if x > rowLast[y] {
                         rowLast[y] = x
                     }
-                    droneWord[i] = value
                 }
-                continue
             }
-            if old != 0 and peekw(map + droneAt[i]) == old {
-                hot.restoreCell(droneX[i], droneY[i])
-            }
-            droneWord[i] = 0
-            if y >= TOP and y < TOP + ROWS {
-                droneX[i] = x
-                droneY[i] = y
-                droneAt[i] = ((y as uword) << 7) + (x << 1)
-                droneWord[i] = value
-                movedSlot[moved] = i
-                moved++
-            }
-        }
-        x = 0
-        while x < moved {
-            i = movedSlot[x]
-            pokew(map + droneAt[i], droneWord[i])
-            y = droneY[i]
-            if droneX[i] < rowFirst[y] {
-                rowFirst[y] = droneX[i]
-            }
-            if droneX[i] > rowLast[y] {
-                rowLast[y] = droneX[i]
-            }
-            x++
+            i++
         }
     }
 
