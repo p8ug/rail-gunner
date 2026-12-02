@@ -122,6 +122,16 @@ gametank {
         bool @shared draw_busy
         bool @shared frameflag
 
+        ; What a module that takes over the blitter's interrupt and the vsync interrupt
+        ; defines (gametank_drawqueue.p8): 0 means there is none, and the code for it
+        ; below is left out.
+        %asm {{
+            .weak
+draw_queue_irq = 0
+draw_queue_nmi = 0
+            .endweak
+        }}
+
 
         ; Virtual text screen.
         const uword Screen  = $0200
@@ -592,6 +602,20 @@ asmsub  set_rasterline(uword line @AY) {
         }}
     }
 
+    uword entropy_state
+
+    sub entropy() -> uword {
+        ; -- 16 bits to seed a random generator with (math.rndseed).  Every call gives
+        ;    another number.  From: the jiffy clock.
+        ;    (Not in upstream's library: p8p8's own.)
+        entropy_state ^= mkword(cbm.TIME_LO, cbm.TIME_LO)
+        entropy_state += $9e37
+        entropy_state ^= entropy_state << 7
+        entropy_state ^= entropy_state >> 9
+        entropy_state ^= entropy_state << 8
+        return entropy_state
+    }
+
     asmsub wait(uword jiffies @AY) {
         ; --- wait approximately the given number of jiffies (1/60th seconds) (N or N+1)
         ;     note: the system irq handler has to be active for this to work as it depends on the system jiffy clock
@@ -968,16 +992,13 @@ asmsub  init_system()  {
 ;        stz  gametank.BANKREG   ; default / zero banking?
 ;        sta  $1FFF              ; ?? write a signature again
 
-        ; don't need this right now as this is cartridge
-        ; bank control.  flat 32KB rom shouldn't need it.
-        ; setup VIA
+        ; cartridge bank control. enable output pins on VIA
+        ; done in startup.asm for now.
 ;        lda  #%00000111
-;        sta  gametank.VIA1DDRA  ; configure ???
+;        sta  gametank.VIA1DDRA
+        ; clear all pins to cart banking? (needs research)
 ;        lda  #$ff
-;        sta  gametank.VIA1PA1   ; configure ???
-;        lda  #$fd
-        ; jsr _bank_shift_out... somehow drive the shift register?
-        ; need to replicate this.  assuming default state might be ok?
+;        sta  gametank.VIA1PA1
 
         ; try to initialize video
         ; try to select output framebuffer
@@ -1014,11 +1035,17 @@ _out:
         cli             ; enable IRQs now
         rts
 _irq:
+        .if gametank.draw_queue_irq != 0
+        jmp  gametank.draw_queue_irq    ; the draw queue: it starts the next blit
+        .endif
         stz  gametank.draw_busy     ; signals draw queue is empty
         stz  gametank.blit_active   ; signals blitter completion irq fired.
         stz  gametank.BLIT_START    ; clear IRQ
         rti
 _vnmi:
+        .if gametank.draw_queue_nmi != 0
+        jmp  gametank.draw_queue_nmi    ; the draw queue: ram bank 1 may be there
+        .endif
         stz  gametank.frameflag     ; used by sdk await_vsync()
         inc  cbm.TIME_LO
         bne  +

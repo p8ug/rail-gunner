@@ -23,6 +23,9 @@
 # speed measurements are for a computer that has MAME: see BUILD.md.
 #
 # To move to another p8p8: its version and the SHA-256 of its Linux archive.
+# The bundled p8p8 of the offline build (tools/linux/p8p8, tools/windows/p8p8,
+# tools/source, tools/UPSTREAM.md) moves with it: the X16 programs of the two
+# are compared below, and differ when their 6502 code does.
 set -eu
 
 P8P8_VERSION=0.9.1

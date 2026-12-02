@@ -1,6 +1,6 @@
 # Build Rail Gunner
 
-Extract the entire ZIP. The build uses the included p8p8 0.6.0 compiler, standard library, and 64tass 1.60.3243 assembler. The normal build works offline and needs only the host OS and its standard runtime.
+Extract the entire ZIP. The build uses the included p8p8 0.9.1 compiler, standard library, and 64tass 1.60.3243 assembler. The normal build works offline and needs only the host OS and its standard runtime.
 
 | Host | From a terminal in the extracted directory |
 |---|---|
@@ -9,7 +9,7 @@ Extract the entire ZIP. The build uses the included p8p8 0.6.0 compiler, standar
 
 Both scripts write **`build/RAILGUN.PRG`**, the Commander X16 version. `src/rail_gunner.p8` is the main Prog8 source file; the scripts add `src/cx16` to the compiler's source directories. See [README.md](README.md) for loading the PRG on the X16 and running it in an emulator.
 
-The archive includes the released binary as `RAILGUN-1.0-REFERENCE.PRG`, with SHA-256 `df48d71bd8f935235105e186d6bd79f238af306d84e9017bed78bf9ce92f6a3e`. The 1.0 sources (commit `e661603`) build it byte for byte. The reference is the historical 1.0 release. The current game builds for both platforms.
+The archive includes the released binary as `RAILGUN-1.0-REFERENCE.PRG`, with SHA-256 `df48d71bd8f935235105e186d6bd79f238af306d84e9017bed78bf9ce92f6a3e`. The 1.0 sources (commit `e661603`) build it byte for byte with the tools bundled in that commit (p8p8 0.6.0); a later p8p8 makes a different program from them. The reference is the historical 1.0 release. The current game builds for both platforms.
 
 ## GameTank
 

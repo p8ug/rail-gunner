@@ -36,8 +36,11 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
   version need 0.8.0, the Genesis version 0.9.1 (0.9.0 makes a Genesis
   program that shows nothing on a console or a MiSTer).  Release 1.2.0 was
   built with 0.8.0, which makes the same X16 program as 0.9.0; 0.9.1 makes
-  a different one (faster 6502 code). The bundled p8p8 0.6.0 in `build.sh` and `build.cmd`
-  supports the offline X16 build. GameTank uses p8p8's `gametank` target and
+  a different one (faster 6502 code).  The bundled p8p8 0.9.1
+  (`tools/linux/p8p8`, `tools/windows/p8p8`, its source in `tools/source`)
+  is for the offline X16 build, `build.sh` and `build.cmd`; CI checks that
+  it makes the same X16 program as the p8p8 that CI downloads, so a move
+  to another p8p8 moves the bundled one too (`tools/UPSTREAM.md`). GameTank uses p8p8's `gametank` target and
   overlays. Use `prog8c -libsearch` and the reference files to look up the
   Prog8 standard library.
 - This project uses `make` with instructions written in the `Makefile`.
