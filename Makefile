@@ -213,6 +213,8 @@ test-snes: $(SNESROM)
 	python3 tests/snes_test.py --compare tests/expected/snes.txt
 
 # The Genesis version: the image's header, and in MAME when MAME is there.
+# (the tools ask the compiler that built it where its library is)
+test-genesis: export P8P8_PCC = $(PCC)
 test-genesis: $(GENROM)
 	python3 tools/check_image.py $(GENROM)
 	python3 tests/genesis_test.py --compare tests/expected/genesis.txt

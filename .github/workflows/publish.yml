@@ -29,6 +29,11 @@ jobs:
           git fetch --depth=1 origin "refs/tags/$VERSION_TAG"
           git checkout --detach FETCH_HEAD
 
+      # The Genesis version's assembler and linker: tools/ci/build.sh builds
+      # the Genesis version too (no release has it) and fails without them.
+      - name: vasm and vlink
+        uses: gillham/vbcc_vasm_vlink@6a512862797faf8b8ea5be72a0ed23aefa0973ff
+
       - name: Build and test
         run: sh tools/ci/build.sh
 

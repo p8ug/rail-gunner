@@ -12,10 +12,9 @@
 # them: tools/check_library.py; 0.8.0 is the first that can).
 #
 # The Genesis version, which no release has, is built and its image looked
-# at when the 68000's assembler and linker are installed (vasmm68k_mot and
-# vlink, which the compiler runs; p8p8 does not come with them).  The
-# workflow of a pull request builds them first (.github/workflows/ci.yml);
-# the release workflow does not, and without them a notice says so.
+# at too.  The compiler runs the 68000's assembler and linker for it
+# (vasmm68k_mot and vlink), which p8p8 does not come with: both workflows
+# build them first (gillham/vbcc_vasm_vlink), and this fails without them.
 #
 # CI has no emulator and no ROM of a console.  The GameTank and the NES
 # version run in this repository's own harnesses (gth, nth), which the C++
@@ -38,8 +37,7 @@ echo "$P8P8_SHA256  $upstream/p8p8.tar.gz" | sha256sum -c -
 tar -xzf "$upstream/p8p8.tar.gz" -C "$upstream"
 compiler="$upstream/p8p8-$P8P8_VERSION-linux-x86_64"
 pcc="$compiler/bin/p8c -lib $compiler/lib/p8p8"
-# (the compiler too: the Genesis version's tools ask `p8c` where its library is)
-PATH="$PWD/tools/linux/64tass:$compiler/bin:$PATH"
+PATH="$PWD/tools/linux/64tass:$PATH"
 export PATH
 
 make PCC="$pcc" check test
@@ -50,9 +48,9 @@ make PCC="$pcc" test-nes test-snes
 test -s build/nes/rail_gunner.nes
 test -s build/snes/rail_gunner.sfc
 
-if command -v vasmm68k_mot >/dev/null 2>&1 && command -v vlink >/dev/null 2>&1; then
-    make PCC="$pcc" test-genesis
-    sha256sum build/genesis/rail_gunner.gen
-else
-    echo "::notice::The Genesis version was not built: vasmm68k_mot and vlink are not installed."
-fi
+for tool in vasmm68k_mot vlink; do
+    command -v "$tool" >/dev/null 2>&1 || { echo "::error::$tool is not installed: the Genesis version cannot be built."; exit 1; }
+done
+make PCC="$pcc" test-genesis
+test -s build/genesis/rail_gunner.gen
+sha256sum build/genesis/rail_gunner.gen

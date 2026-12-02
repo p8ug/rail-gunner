@@ -126,14 +126,27 @@ def run(image, frames, press="", pokes=(), watch=(), shots=(), save=None, sound=
     return log, pictures, work
 
 
+def compiler_library():
+    """The compiler's library, whose link.ld made the image: P8P8_LIB, or what the
+    compiler says (P8P8_PCC, the Makefile's PCC: `p8c` on the PATH, or a path to it,
+    with `-lib DIR` or without)."""
+    if os.environ.get("P8P8_LIB"):
+        return Path(os.environ["P8P8_LIB"])
+    words = os.environ.get("P8P8_PCC", "p8c").split()
+    if "-lib" in words[:-1]:
+        return Path(words[words.index("-lib") + 1])
+    try:
+        said = subprocess.run([words[0], "-version"], capture_output=True, text=True).stdout
+    except OSError:
+        said = ""
+    found = re.search(r"^library: (.+)$", said, re.MULTILINE)
+    return Path(found.group(1).strip()) if found else Path.home() / ".local" / "lib" / "p8p8"
+
+
 def read_symbols(image):
     """The addresses of the program's variables, as block.name, from the linker's map."""
     stem = image.with_suffix("")
-    library = Path(os.environ.get("P8P8_LIB") or (Path.home() / ".local" / "lib" / "p8p8"))
-    said = subprocess.run(["p8c", "-version"], capture_output=True, text=True).stdout
-    found = re.search(r"^library: (.+)$", said, re.MULTILINE)
-    if found:
-        library = Path(found.group(1).strip())
+    library = compiler_library()
     with tempfile.TemporaryDirectory() as work:
         subprocess.run(["vlink", "-brawbin1", "-T", str(library / "targets" / "genesis" / "link.ld"),
                         "-M" + str(stem) + ".map", "-o", str(Path(work) / "image"), str(stem) + ".o"],
