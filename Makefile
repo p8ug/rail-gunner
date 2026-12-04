@@ -102,6 +102,12 @@
 #     MAME is there it also runs tests/genesis_test.py in MAME and compares with
 #     tests/expected/genesis.txt: about four minutes.
 #
+# test-c64:
+#     builds the C64 version and, when VICE is there (x64sc, x128 and
+#     c1541), runs tests/c64_test.py: the checks of the other versions'
+#     tests on a C64 and on a C128 in C64 mode (whose border runs at
+#     2 MHz), each in VICE, compared with tests/expected/c64.txt.
+#
 # clean:
 #     removes everything in `build/`
 
@@ -146,7 +152,7 @@ GTSRCS	= $(COMMON) $(wildcard src/gametank/*.*)
 GTH	= build/gth
 CXX	?= c++
 
-.PHONY:	all check test clean run cx16 assets debug nes snes genesis mega65 c64 test-nes test-snes test-genesis
+.PHONY:	all check test clean run cx16 assets debug nes snes genesis mega65 c64 test-nes test-snes test-genesis test-c64
 
 all: $(PROGS)
 
@@ -260,6 +266,10 @@ test-genesis: $(GENROM)
 	python3 tools/check_image.py $(GENROM)
 	python3 tests/genesis_blastem.py --image $(GENROM)
 	python3 tests/genesis_test.py --compare tests/expected/genesis.txt
+
+# The C64 version, in VICE (a C64 and a C128) when VICE is there.
+test-c64: $(C64PRG)
+	python3 tests/c64_test.py --compare tests/expected/c64.txt
 
 #
 # end-of-file

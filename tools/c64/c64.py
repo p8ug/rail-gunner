@@ -14,6 +14,7 @@ Any command takes:
     --sid 6581|8580 the older or the newer SID (VICE's default otherwise)
     --prg FILE      another build, with its .vice-mon-list beside it
     --c128          a C128 in C64 mode (x128 -go64), whose border runs at 2 MHz
+    --console       no window (VICE's -console mode)
 run plays the title page and, after 12 idle seconds, the demo, with its song.
 
 VICE runs in warp mode, with its window, and is driven through its binary
@@ -68,7 +69,8 @@ def symbols(prg=PRG):
 
 
 class Vice:
-    def __init__(self, ntsc=False, port=PORT, wav=None, disk=None, prg=PRG, sid=None, c128=False):
+    def __init__(self, ntsc=False, port=PORT, wav=None, disk=None, prg=PRG, sid=None, c128=False, wait=True,
+                 console=False):
         self.symbols = symbols(prg)
         self.wav = wav
         self.request = 0
@@ -85,6 +87,8 @@ class Vice:
             args += ["-sound", "-sounddev", "wav", "-soundarg", str(wav)]
         if c128:
             args += ["-go64", "-hidevdcwindow"]     # a C128 in C64 mode
+        if console:
+            args.append("-console")                 # no window
         if disk:
             args += ["-8", str(disk)]
         if sid:
@@ -109,13 +113,15 @@ class Vice:
             raise SystemExit("VICE's binary monitor does not answer")
         # until the program has started: its frame counter (video.frames) is
         # what run() goes by.  It is when the VIC shows the screen at $c000.
-        for _ in range(600):
+        # (wait=False: from the start, for a test that stops at every frame)
+        for _ in range(600 if wait else 0):
             if self.read(0xd018, 1)[0] & 0xfe == 0x02 and self.read(0xdd00, 1)[0] & 3 == 0:
                 break
             self.go()
             time.sleep(0.05)
         else:
-            raise SystemExit("the program did not start")
+            if wait:
+                raise SystemExit("the program did not start")
 
     def text(self, line, wait=1.0):
         """A command of the text monitor; returns what it printed.  The machine
@@ -185,6 +191,20 @@ class Vice:
 
     def go(self):
         self.command(0xaa)
+
+    def checkpoint(self, address):
+        """The machine stops whenever it runs the instruction at this address."""
+        self.command(0x12, struct.pack("<HHBBBB", address, address, 1, 1, 4, 0))
+
+    def until_stopped(self):
+        """Let the machine run until it stops (at a checkpoint)."""
+        self.command(0xaa)
+        while True:
+            head = self.receive(12)
+            _, _, length, kind, error, request = struct.unpack("<BBIBBI", head)
+            self.receive(length)
+            if kind == 0x62:                # stopped
+                return
 
     def read(self, address, count, space=0):
         """Memory as the CPU sees it, or (space 1) drive 8's."""
@@ -290,9 +310,10 @@ def main():
     parser.add_argument("--prg", default=str(PRG), help="another build of the program")
     parser.add_argument("--sid", choices=["6581", "8580"], help="the SID chip (VICE's default otherwise)")
     parser.add_argument("--c128", action="store_true", help="a C128 in C64 mode (x128 -go64)")
+    parser.add_argument("--console", action="store_true", help="no window (VICE's -console)")
     args = parser.parse_args()
     vice = Vice(not args.pal, wav=args.wav and Path(args.wav).resolve(), disk=args.disk and Path(args.disk).resolve(),
-                prg=Path(args.prg).resolve(), sid=args.sid, c128=args.c128)
+                prg=Path(args.prg).resolve(), sid=args.sid, c128=args.c128, console=args.console)
     vice.ntsc = not args.pal
     try:
         if args.what == "run":
