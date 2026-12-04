@@ -1,16 +1,21 @@
-; Rail Gunner screens for the Commodore 64 (a test version): the MEGA65
-; version's pages of 40 by 30 cells, with the same keys: space, Z or the
-; joystick's button fires and chooses, C or RUN/STOP goes back, RETURN
-; pauses.  The C64 shows 25 rows of them, 3 to 27 (video.TOP): the arena's.
-; What is above or below is drawn but not seen, the HUD too, for now.
+; Rail Gunner screens for the Commodore 64: the MEGA65 version's pages of
+; 40 by 30 cells, with the same keys: space, Z or the joystick's button
+; fires and chooses, C or RUN/STOP goes back, RETURN pauses.  The C64 shows
+; 25 rows of them, 3 to 27 (video.TOP): the arena's, and the pages are
+; within them.
 ;
-; The HUD's two lines are rows 1 and 28, above and below the arena.  A number
-; is formatted and drawn only when it is another one than the last time, and
-; the score is counted up from what was shown.
+; The HUD is one line in the arena's top row (HUD_ROW), in place of its bar,
+; where nothing moves: the other versions have two lines, above and below
+; the arena, and the C64 has no rows for them.  From the left: the score,
+; W and the wave, a ship and the lives, x and the chain, the power shot's
+; marks (or READY), and the ammo (or DEMO).  A number is formatted and
+; drawn only when it is another one than the last time, and the score is
+; counted up from what was shown.
 %import video_platform
 %import scores
 
 screens {
+    const ubyte HUD_ROW = video.TOP
     bool all                        ; the arena was drawn anew: every number is to be drawn
     long shownPoints
     uword shownWave
@@ -18,7 +23,7 @@ screens {
 
     sub title() {
         video.clear()
-        video.caption(3, 2, 3, "RAIL GUNNER")
+        video.caption(3, 3, 3, "RAIL GUNNER")
         if game.menuPage == game.SCORES_MENU {
             video.caption(3, 6, 7, "HIGH SCORES")
             video.caption(3, 8, 15, "LOCAL TOP FIVE")
@@ -117,15 +122,15 @@ screens {
 
     ; The labels of the HUD, around a newly drawn arena.
     sub hudLabels() {
-        video.caption(1, 1, 14, "SCORE")
-        video.caption(16, 1, 14, "WAVE")
-        video.caption(31, 1, 14, "LIVES")
-        video.caption(1, 28, 14, "CHAIN")
-        video.caption(9, 28, 14, "POWER SHOT")
+        ubyte x
+        for x in 0 to video.COLUMNS - 1 {
+            video.glyph(x, HUD_ROW, ' ', 0)        ; (the bar goes)
+        }
+        video.caption(11, HUD_ROW, 14, "W")
+        video.glyph(18, HUD_ROW, video.SHIP, 14)
+        video.caption(21, HUD_ROW, 14, "X")
         if game.demoMode {
-            video.caption(35, 28, 3, "DEMO")
-        } else if game.ammoMode != game.AMMO_UNLIMITED {
-            video.caption(25, 28, 14, "AMMO")
+            video.caption(35, HUD_ROW, 3, "DEMO")
         }
         all = true
     }
@@ -134,39 +139,39 @@ screens {
         ubyte i
         if all {
             shownPoints = game.points
-            video.scoreDigits(6, 1, 1, shownPoints)
+            video.scoreDigits(1, HUD_ROW, 1, shownPoints)
         } else if game.points != shownPoints {
             long more = game.points - shownPoints
             shownPoints = game.points
             if more > 0 and more < 10000 {
-                video.scoreAdd(6, 1, 1, lsw(more))
+                video.scoreAdd(1, HUD_ROW, 1, lsw(more))
             } else {
-                video.scoreDigits(6, 1, 1, shownPoints)
+                video.scoreDigits(1, HUD_ROW, 1, shownPoints)
             }
         }
         if all or game.wave != shownWave {
             shownWave = game.wave
-            video.digits(21, 1, 1, shownWave, 5)
+            video.digits(12, HUD_ROW, 1, shownWave, 5)
         }
         if all or game.ships != shownShips {
             shownShips = game.ships
-            video.digits(38, 1, 3, shownShips as uword, 1)
+            video.digits(19, HUD_ROW, 3, shownShips as uword, 1)
         }
         if all or game.combo != shownCombo {
             shownCombo = game.combo
-            video.digits(7, 28, 7, shownCombo as uword, 1)
+            video.digits(22, HUD_ROW, 7, shownCombo as uword, 1)
         }
         if all or game.chargeMarks != shownMarks {
             shownMarks = game.chargeMarks
             if shownMarks == game.CHARGE_MARKS {
-                video.caption(19, 28, 13, "READY")
+                video.caption(24, HUD_ROW, 13, "READY")
             } else {
                 for i in 0 to game.CHARGE_MARKS - 1 {
                     ubyte shade = 11
                     if i < shownMarks {
                         shade = 13
                     }
-                    video.glyph(19 + i, 28, video.BAR, shade)
+                    video.glyph(24 + i, HUD_ROW, video.BAR, shade)
                 }
             }
         }
@@ -177,22 +182,22 @@ screens {
         if game.ammoMode == game.AMMO_UNLIMITED or game.demoMode {
             return
         } else if game.ammo == 0 and game.ammoMode == game.AMMO_SLOWDOWN {
-            video.caption(30, 28, 7, "SLOW FIRE")
+            video.caption(30, HUD_ROW, 7, "SLOW FIRE")
         } else if game.ammo == 0 and game.ammoMode == game.AMMO_PACKS {
             if game.refillX != 0 {
-                video.caption(30, 28, 7, "GET PACK ")
+                video.caption(30, HUD_ROW, 7, "GET PACK ")
             } else {
-                video.caption(30, 28, 8, "GET POD  ")
+                video.caption(30, HUD_ROW, 8, "GET POD  ")
             }
         } else if game.ammo == 0 {
-            video.caption(30, 28, 8, "RELOADING")
+            video.caption(30, HUD_ROW, 8, "RELOADING")
         } else {
             ubyte shade = 1
             if game.ammo <= 8 {
                 shade = 7
             }
-            video.digits(30, 28, shade, game.ammo as uword, 2)
-            video.caption(32, 28, 1, "       ")
+            video.digits(30, HUD_ROW, shade, game.ammo as uword, 2)
+            video.caption(32, HUD_ROW, 1, "       ")
         }
     }
 

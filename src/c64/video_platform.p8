@@ -1,11 +1,12 @@
-; Rail Gunner video for the Commodore 64 (a test version): the arena, and how
+; Rail Gunner video for the Commodore 64: the arena, and how
 ; text gets to the screen (the pages and the HUD themselves are
 ; src/c64/screens_platform.p8).
 ;
 ; The game draws on the X16's picture of 40 by 30 cells; the C64 shows 25
 ; rows of it, 3 to 27 (TOP and ROWS): the arena, its grid and its bottom
-; edge.  The HUD's rows (1 and 28) and what a page has above row 3 or below
-; row 27 are not seen; a cell there is not written at all.
+; edge.  Rows above 3 or below 27 are not seen; a cell there is not written
+; at all.  The HUD is in row 3 instead of the arena's top bar
+; (src/c64/screens_platform.p8).
 ;
 ; The picture is the VIC's text mode in its bank at $c000: the screen at
 ; $c000, the characters at $c800 (the ROM's capital letters and signs as 0
