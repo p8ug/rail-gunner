@@ -11,16 +11,26 @@
 ; $c000, the characters at $c800 (the ROM's capital letters and signs as 0
 ; to 127, the game's tiles as 128 to 165).  A cell has a colour of its own
 ; (colour RAM, one of the C64's sixteen, which are the X16's first sixteen),
-; on black.  A cell is written at once, where the game draws it; the arena
-; is not kept in RAM as on the MEGA65.  The grid's lines are a tile in an
-; empty cell (GRID_CELL and the edges), as the GameTank and the NES draw
-; them: a drone or a shot in a cell hides its lines.
+; on black.  The grid's lines are a tile in an empty cell (GRID_CELL and
+; the edges), as the GameTank and the NES draw them: a drone or a shot in a
+; cell hides its lines.
+;
+; A picture every other tick (HALF_PICTURES): the game erases what moves in
+; one tick and draws it after the next (src/game.p8, gameTick()), and so
+; does the work of a picture half as often; the game itself still makes its
+; 60 ticks a second.  The cells are written to a copy of the screen and its
+; colours in RAM (shadow), and while the game is in a tick (buffering) a cell
+; that changed is noted in a list; present(), after the frame's interrupt,
+; copies those cells to the screen when the picture is complete.  So the
+; screen never shows what was erased before it is drawn again.  Outside a
+; tick (the pages) a cell goes to the copy and the screen at once.
 ;
 ; What is done for many cells in a tick is assembly, as in the NES version:
-; put(), background() (the game's eraser) and drawDrones().  A row of the
-; game's picture is found in rowLo and rowHi (0: a row that is not seen),
-; and the colour RAM is $1800 above the screen, so one pointer in the zero
-; page (cellAt) reaches a cell's character and then its colour.
+; put(), background() (the game's eraser), store() and drawDrones().  A row
+; of the game's picture is found in rowLo and rowHi (0: a row that is not
+; seen), in the copy; the copy's colours are 4 pages above its characters,
+; and a map of the cells in the list 4 pages above those, so one pointer in
+; the zero page (cellAt) reaches all three.
 ;
 ; frames counts the frames (a raster interrupt at the bottom of the
 ; picture) and ticks the calls of vsync(): tools that measure the speed
@@ -69,6 +79,7 @@ video {
     const ubyte COLUMNS = 40            ; the grid's width, which is the arena's
     const bool DRAWS_DRONES = true      ; drawDrones() draws the drones, and only those that changed
     const bool SHOTS_ARE_SPRITES = false    ; the pulses and the bolts are cells of the grid
+    const bool HALF_PICTURES = true     ; a picture every other tick
 
     const ubyte TOP = 3                 ; the rows of the game's picture that are seen: 3 to 27
     const ubyte ROWS = 25
@@ -80,7 +91,7 @@ video {
     const uword CHARACTERS = $c800
     const uword COLOURS = $d800
 
-    bool buffering                      ; set by the game for a tick; not needed here
+    bool buffering                      ; set by the game for a tick: cells go to the list
     bool dark                           ; the picture is off: blackout() to present() or showGrid()
     ubyte frame                         ; counted by the raster interrupt
     ubyte lastFrame
@@ -94,7 +105,17 @@ video {
     ; its bottom edge and corner in row 27
     ubyte[PICTURE_ROWS] rowEmpty
     ubyte[PICTURE_ROWS] rowEdge
-    uword @requirezp cellAt             ; a cell's character, then (+$1800) its colour
+    uword @requirezp cellAt             ; a cell's character in the copy, then (+$0400) its colour
+    uword @requirezp screenAt           ; present(): the cell on the screen, then in the colour RAM
+    uword shadow                        ; the copy: characters, colours, the list's map; 1 KB each
+    ubyte toScreen                      ; the screen's page less the copy's
+    ubyte[256] dirtyLo                  ; the cells in the list (their places in the map)
+    ubyte[256] dirtyHi
+    ubyte dirtyCount
+    bool dirtyAll                       ; more than the list holds: all of the copy goes
+    ubyte newChar, newColour            ; store(): what a cell should show
+    ubyte keepX
+    ubyte ticksInPicture                ; the blasts' ticks since the last picture
     ; the drones as drawDrones() drew them last: a slot's cell, and what it
     ; put there (a character and its colour), 0 for a slot that is not drawn
     ubyte[36] droneX
@@ -167,11 +188,15 @@ video {
 
     sub init() {
         ubyte r
+        shadow = memory("shadow", 3 * 1024, 256)
+        toScreen = msb(SCREEN) - msb(shadow)
+        dirtyCount = 0
+        dirtyAll = false
         for r in 0 to PICTURE_ROWS - 1 {
             rowLo[r] = 0
             rowHi[r] = 0
             if r >= TOP and r < TOP + ROWS {
-                uword start = SCREEN + ((r - TOP) as uword) * 40
+                uword start = shadow + ((r - TOP) as uword) * 40
                 rowLo[r] = lsb(start)
                 rowHi[r] = msb(start)
             }
@@ -212,15 +237,46 @@ video {
         blackout()
         frames = 0
         ticks = 0
-        sys.set_rasterirq(&frameIrq, 250)
+        countFrames()
         lastFrame = frame
     }
 
-    ; A frame is over (the raster interrupt at the bottom of the picture).
-    sub frameIrq() -> bool {
-        frame++
-        frames++
-        return false
+    ; A raster interrupt at line 250, below the picture, counts the frames.
+    ; (Not sys.set_rasterirq: it jumps through a vector in BSS, and
+    ; jmp ($xxff) on the 6502 takes the high byte from the wrong page when
+    ; the vector lands at the end of one.)  The KERNAL's own interrupt, the
+    ; CIA's timer, is turned off: nothing uses its keyboard or its clock.
+    asmsub countFrames() clobbers(A) {
+        %asm {{
+            sei
+            lda  #<_frameIrq
+            sta  $0314
+            lda  #>_frameIrq
+            sta  $0315
+            lda  #%01111111
+            sta  c64.CIA1ICR        ; no interrupts from CIA 1
+            lda  c64.CIA1ICR        ; (the one that may be waiting)
+            lda  #250
+            sta  c64.RASTER
+            lda  c64.SCROLY
+            and  #%01111111         ; the line's bit 8
+            sta  c64.SCROLY
+            lda  #1
+            sta  c64.IREQMASK       ; the raster's interrupt
+            sta  c64.VICIRQ         ; (one that may be waiting)
+            cli
+            rts
+
+            ; (the KERNAL saved A, X and Y, and $ea81 brings them back)
+        _frameIrq
+            lda  #1
+            sta  c64.VICIRQ
+            inc  p8b_video.p8v_frame
+            inc  p8b_video.p8v_frames
+            bne  +
+            inc  p8b_video.p8v_frames+1
+        +   jmp  $ea81
+        }}
     }
 
     ; The ROM's capital letters and signs (its first 128 characters) as the
@@ -268,6 +324,7 @@ video {
     }
 
     sub setup() {
+        ticksInPicture++
     }
 
     ; ---------------------------------------------------------------- cells
@@ -284,15 +341,12 @@ video {
             sta  p8b_video.p8v_cellAt+1
             lda  p8b_video.p8v_rowLo,y
             sta  p8b_video.p8v_cellAt
-            ldy  p8v_x
             lda  p8v_code
-            sta  (p8b_video.p8v_cellAt),y
-            lda  p8b_video.p8v_cellAt+1
-            clc
-            adc  #$18                   ; the colour RAM
-            sta  p8b_video.p8v_cellAt+1
+            sta  p8b_video.p8v_newChar
             lda  p8v_shade
-            sta  (p8b_video.p8v_cellAt),y
+            sta  p8b_video.p8v_newColour
+            ldy  p8v_x
+            jsr  p8b_video.p8s_store
         _out
         }}
     }
@@ -311,10 +365,14 @@ video {
         if not dark {
             screenOff()
         }
-        for at in 0 to 999 {
-            @(SCREEN + at) = BLANK
-            @(COLOURS + at) = 0
-        }
+        sys.memset(SCREEN, 1000, BLANK)
+        sys.memset(COLOURS, 1000, 0)
+        sys.memset(shadow, 1000, BLANK)
+        sys.memset(shadow + $0400, 1000, 0)
+        sys.memset(shadow + $0800, 1000, 0)
+        dirtyCount = 0
+        dirtyAll = false
+        buffering = false
         for i in 0 to 35 {
             droneCode[i] = 0
         }
@@ -349,21 +407,45 @@ video {
         lastFrame = frame
     }
 
+    ; The end of a tick: what is drawn after it goes to the screen at once.
     sub flushCells() {
+        buffering = false
     }
 
-    ; After vsync(): a page that was drawn is seen.
+    ; After vsync(): a page that was drawn is seen, and a picture of the
+    ; arena that is complete (not after the first of its two ticks).
     sub present() {
         if dark {
             screenOn()
         }
+        if game.pictureOpen {
+            return
+        }
+        if dirtyAll {
+            uword at
+            for at in 0 to 999 {
+                @(SCREEN + at) = @(shadow + at)
+                @(COLOURS + at) = @(shadow + $0400 + at)
+                @(shadow + $0800 + at) = 0
+            }
+            dirtyAll = false
+            dirtyCount = 0
+        } else {
+            copyListed()
+        }
     }
 
-    ; Wait for the next frame: the one after the last that was waited for.
+    ; A frame for a tick: wait for one when every frame so far had its
+    ; tick.  A tick that took longer than a frame is made up by the next
+    ; ones (the first of a picture's two ticks is short, the second long),
+    ; but not more than three frames behind: beyond that they are let go.
     sub vsync() {
         while frame == lastFrame {
         }
-        lastFrame = frame
+        lastFrame++
+        if frame - lastFrame > 3 {
+            lastFrame = frame
+        }
         ticks++
     }
 
@@ -397,6 +479,21 @@ video {
             cmp  p8v_droneY,x
             beq  _kept
         _left
+            ; the next segment of a train has moved into the cell: kept
+            ldy  p8b_game.p8v_nextSegment,x
+            beq  _erase
+            dey
+            cpy  p8b_game.p8v_droneLimit
+            bcs  _erase
+            lda  p8b_game.p8v_hp,y
+            beq  _erase
+            lda  p8b_game.p8v_ex,y
+            cmp  p8v_droneX,x
+            bne  _erase
+            lda  p8b_game.p8v_ey,y
+            cmp  p8v_droneY,x
+            beq  _gone
+        _erase
             lda  p8v_droneLo,x
             sta  p8v_cellAt
             lda  p8v_droneHi,x
@@ -407,10 +504,9 @@ video {
             bne  _gone                  ; something else was drawn there since
             lda  p8v_cellAt+1
             clc
-            adc  #$18
+            adc  #4
             sta  p8v_cellAt+1
             lda  (p8v_cellAt),y
-            and  #15
             cmp  p8v_droneShade,x
             bne  _gone
             lda  p8v_droneX,x
@@ -487,34 +583,17 @@ video {
             sta  p8v_droneCode,x
             lda  p8v_drawnShade
             sta  p8v_droneShade,x
-            ; written only when the cell does not show it
+            ; (store() writes it only when the cell does not show it)
             lda  p8v_droneLo,x
             sta  p8v_cellAt
             lda  p8v_droneHi,x
             sta  p8v_cellAt+1
-            ldy  #0
-            lda  (p8v_cellAt),y
-            cmp  p8v_drawnTile
-            bne  _write
-            lda  p8v_cellAt+1
-            clc
-            adc  #$18
-            sta  p8v_cellAt+1
-            lda  (p8v_cellAt),y
-            and  #15
-            cmp  p8v_drawnShade
-            beq  _next
-            lda  p8v_droneHi,x
-            sta  p8v_cellAt+1
-        _write
             lda  p8v_drawnTile
-            sta  (p8v_cellAt),y
-            lda  p8v_cellAt+1
-            clc
-            adc  #$18
-            sta  p8v_cellAt+1
+            sta  p8v_newChar
             lda  p8v_drawnShade
-            sta  (p8v_cellAt),y
+            sta  p8v_newColour
+            ldy  #0
+            jsr  p8s_store
         _next
             inx
             jmp  _loop
@@ -549,15 +628,12 @@ video {
             sta  p8b_video.p8v_cellAt+1
             lda  p8b_video.p8v_rowLo,y
             sta  p8b_video.p8v_cellAt
-            ldy  p8v_x
             lda  p8v_tile
-            sta  (p8b_video.p8v_cellAt),y
-            lda  p8b_video.p8v_cellAt+1
-            clc
-            adc  #$18                   ; the colour RAM
-            sta  p8b_video.p8v_cellAt+1
+            sta  p8b_video.p8v_newChar
             lda  p8v_shade
-            sta  (p8b_video.p8v_cellAt),y
+            sta  p8b_video.p8v_newColour
+            ldy  p8v_x
+            jsr  p8b_video.p8s_store
         _out
         }}
     }
@@ -587,15 +663,122 @@ video {
             lda  p8v_rowEdge,y
             ldy  p8v_eraseX
         _write
+            sta  p8v_newChar
+            lda  #p8c_GRID_COLOUR
+            sta  p8v_newColour
+            jsr  p8s_store
+            ldy  p8v_eraseY
+        _out
+            rts
+        }}
+    }
+
+    ; A cell of the copy (cellAt, a row, and Y, its column) shows newChar
+    ; in newColour.  When that is new, during a tick the cell goes in the
+    ; list for present(), and outside one it is written to the screen too.
+    ; X and Y are kept.
+    asmsub store() clobbers(A) {
+        %asm {{
+            lda  p8v_newChar
+            cmp  (p8v_cellAt),y
+            bne  _character
+            lda  p8v_cellAt+1
+            clc
+            adc  #4                     ; its colour
+            sta  p8v_cellAt+1
+            lda  (p8v_cellAt),y
+            cmp  p8v_newColour
+            bne  _colour
+            rts                         ; as it was
+        _character
             sta  (p8v_cellAt),y
             lda  p8v_cellAt+1
             clc
-            adc  #$18
+            adc  #4
             sta  p8v_cellAt+1
-            lda  #p8c_GRID_COLOUR
+        _colour
+            lda  p8v_newColour
             sta  (p8v_cellAt),y
-            ldy  p8v_eraseY
-        _out
+            lda  p8v_buffering
+            beq  _now
+            lda  p8v_cellAt+1
+            clc
+            adc  #4                     ; its place in the map
+            sta  p8v_cellAt+1
+            lda  (p8v_cellAt),y
+            bne  _listed
+            lda  #1
+            sta  (p8v_cellAt),y
+            stx  p8v_keepX
+            ldx  p8v_dirtyCount
+            tya
+            clc
+            adc  p8v_cellAt
+            sta  p8v_dirtyLo,x
+            lda  p8v_cellAt+1
+            adc  #0
+            sta  p8v_dirtyHi,x
+            inc  p8v_dirtyCount
+            bne  +
+            lda  #1                     ; the list is full
+            sta  p8v_dirtyAll
+        +   ldx  p8v_keepX
+        _listed
+            rts
+        _now
+            lda  p8v_cellAt+1           ; (the copy's colours)
+            clc
+            adc  p8v_toScreen
+            adc  #((p8c_COLOURS-p8c_SCREEN) >> 8) - 4
+            sta  p8v_cellAt+1
+            lda  p8v_newColour
+            sta  (p8v_cellAt),y
+            lda  p8v_cellAt+1
+            sec
+            sbc  #>(p8c_COLOURS-p8c_SCREEN)
+            sta  p8v_cellAt+1
+            lda  p8v_newChar
+            sta  (p8v_cellAt),y
+            rts
+        }}
+    }
+
+    ; The cells in the list, from the copy to the screen.
+    asmsub copyListed() clobbers(A, X, Y) {
+        %asm {{
+            ldx  p8v_dirtyCount
+            beq  _done
+            ldy  #0
+        _cell
+            dex
+            lda  p8v_dirtyLo,x
+            sta  p8v_cellAt
+            sta  p8v_screenAt
+            lda  p8v_dirtyHi,x
+            sta  p8v_cellAt+1
+            tya
+            sta  (p8v_cellAt),y         ; off the list
+            lda  p8v_cellAt+1
+            sec
+            sbc  #8                     ; the character
+            sta  p8v_cellAt+1
+            clc
+            adc  p8v_toScreen
+            sta  p8v_screenAt+1
+            lda  (p8v_cellAt),y
+            sta  (p8v_screenAt),y
+            lda  p8v_cellAt+1
+            adc  #4                     ; the colour (no carry from the last adc)
+            sta  p8v_cellAt+1
+            lda  p8v_screenAt+1
+            adc  #>(p8c_COLOURS-p8c_SCREEN)
+            sta  p8v_screenAt+1
+            lda  (p8v_cellAt),y
+            sta  (p8v_screenAt),y
+            txa
+            bne  _cell
+            stx  p8v_dirtyCount
+        _done
             rts
         }}
     }
@@ -758,15 +941,22 @@ video {
     sub drawBlasts(bool advance) {
         ubyte i
         if blastsLive == 0 {
+            if advance {
+                ticksInPicture = 0
+            }
             return
         }
         if advance {
-            for i in 0 to BLASTS - 1 {
-                if blastLife[i] != 0 {
-                    blastLife[i]--
-                    if blastLife[i] == 0 {
-                        blastsLive--
-                        blastCells(i, &gone)
+            ; once for every tick since the last picture
+            while ticksInPicture != 0 {
+                ticksInPicture--
+                for i in 0 to BLASTS - 1 {
+                    if blastLife[i] != 0 {
+                        blastLife[i]--
+                        if blastLife[i] == 0 {
+                            blastsLive--
+                            blastCells(i, &gone)
+                        }
                     }
                 }
             }
