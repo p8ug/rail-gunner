@@ -69,10 +69,10 @@
 #     MAME, tools/genesis/profile.py says where its time goes.
 #
 # mega65:
-#     build/mega65/rail_gunner.prg: a version for the MEGA65, which is being
+#     build/mega65/railgunner.prg: a version for the MEGA65, which is being
 #     made: the X16's 40 by 30 cells.  It needs a p8c whose library has
 #     mega65_tiles.seen() and mega65_audio.release() (newer than p8p8 0.9.1).
-#     xmega65 -prg build/mega65/rail_gunner.prg runs it.
+#     xmega65 -prg build/mega65/railgunner.prg runs it.
 #
 # test-nes:
 #     builds the NES version and nth, and runs tests/nes_test.py: the pages,
@@ -127,7 +127,7 @@ GTDEBUG	= build/gametank-debug/rail_gunner.gtr
 NESROM	= build/nes/rail_gunner.nes
 SNESROM	= build/snes/rail_gunner.sfc
 GENROM	= build/genesis/rail_gunner.gen
-M65PRG	= build/mega65/rail_gunner.prg
+M65PRG	= build/mega65/railgunner.prg
 PROGS	= $(CX16PRG) $(GTROM)
 SRCS	= src/rail_gunner.p8
 COMMON	= $(SRCS) src/game.p8 src/scores.p8 src/controls.p8 src/life_field.p8 src/6502/game_hot.p8
@@ -185,10 +185,12 @@ mega65:	$(M65PRG)
 
 # The MEGA65 version: its own directory, then src/6502 (the 45GS02 runs the
 # 6502 code of the game's routines that are assembly).  It needs
-# mega65_tiles.seen() for the 30 rows (tools/check_library.py).
+# mega65_tiles.seen() for the 30 rows (tools/check_library.py).  The program
+# is railgunner.prg (-o): an underscore is a left arrow in a directory
+# listing.
 $(M65PRG): $(COMMON) $(wildcard src/mega65/*) | build/mega65
 	@python3 tools/check_library.py mega65 $(PCC)
-	$(PCC) $(PCCARGSM65) -out build/mega65 $(SRCS)
+	$(PCC) $(PCCARGSM65) -o $(M65PRG) $(SRCS)
 
 # nth: a NES without a window, for tools/nes
 build/nth: tools/nes/nth.cpp tools/gametank/mos6502/mos6502.cpp | build/nes
