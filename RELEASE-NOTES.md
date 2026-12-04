@@ -1,6 +1,6 @@
-Rail Gunner 1.3.0 adds Gillham’s Sega Genesis port and speeds up shot collision checks across all five platforms. The Genesis version uses the Commander X16’s 40-column arena and stores high scores in cartridge RAM. Use the D-pad to move, A or B to fire, Start to pause, and C to go back. [Genesis player guide](https://github.com/p8ug/rail-gunner/blob/v1.3.0/docs/Genesis-Version.md)
+Rail Gunner 1.3.1 fixes a startup freeze in the Sega Genesis build from 1.3.0. The previous compiler read the VDP data port while it was configured for writes. p8p8 0.9.1 fixes that operation. The new ROM passed the BlastEm startup check and was tested on MiSTer. Original Genesis hardware testing remains pending.
 
-The Genesis port was tested in MAME and RetroArch. Release CI builds the cartridge and validates its header. The release uses p8p8 0.9.0.
+This release rebuilds all five platforms with p8p8 0.9.1. The bundled offline Commander X16 tools use the same compiler version. [Genesis player guide](https://github.com/p8ug/rail-gunner/blob/v1.3.1/docs/Genesis-Version.md)
 
 ## Downloads
 

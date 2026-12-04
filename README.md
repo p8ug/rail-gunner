@@ -1,4 +1,4 @@
-# Rail Gunner 1.3.0
+# Rail Gunner 1.3.1
 
 [Downloads](https://github.com/p8ug/rail-gunner/releases) · [Player and developer wiki](https://github.com/p8ug/rail-gunner/wiki) · [Contributing](CONTRIBUTOR.md)
 
