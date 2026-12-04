@@ -24,7 +24,12 @@ library without them, such as a plain copy of upstream's `prog8lib`, has no
 6502 machine for p8p8.
 
 The llvm targets, `virtual` and the 68000 targets are not machines of this
-kind and have no file.
+kind and have no file.  Three of the 68000 targets are p8p8's own and not
+upstream's: `atarist`, the Atari ST, `macplus`, the Macintosh Plus and
+the 68000 Macintoshes after it, and `genesis`, the Sega Genesis / Mega
+Drive, whose modules are in the library's `targets/atarist`,
+`targets/macplus` and `targets/genesis` (the last with the linker's
+script for a cartridge, `link.ld`).
 
 ## A library in parts
 
@@ -43,7 +48,9 @@ A `library` value that starts with `../` is beside the configuration file's
 directory (`library = ../vic20` for a variant that shares another machine's
 modules); any other path is from where the compiler runs, as upstream has
 it.  The assembler is given the configuration file's directory as an include
-directory, for the files its startup code includes.
+directory, for the files its startup code includes.  The target's own
+directory is searched before the one it names: `prodos` takes the Apple II's
+library from `../appleii` and has a `diskio.p8` of its own.
 
 ## Where the library is
 
@@ -57,6 +64,11 @@ directory, for the files its startup code includes.
 The compiler's own place is found in `PATH` when it was started by name, and
 symbolic links to it are followed.  `p8c -libpath` prints the library
 directory that is used.
+`p8c -target list` prints the targets in it: every directory of
+`targets/` with a `target.properties`, and the machines that p8p8 knows
+without one (the llvm targets, `virtual`, the Amigas, `qemu68k`, `atarist`,
+`macplus`, `genesis`), each with its processor.  A file of your own that is given as
+`-target path/name.properties` is not in the list.
 
 ## The file
 
@@ -70,9 +82,10 @@ Numbers are decimal, `$hex`, `0xhex` or `%binary`.  A list of addresses is
 | Key | Meaning |
 |-----|---------|
 | `cpu` | `6502`, `65c02`, `65816` or `45gs02` (the MEGA65; `-cpu` on the command line chooses another) |
-| `native65816` | `rest`: with a 65816 the program runs in native mode from start to end, because the machine's ROM allows it.  Without the key it stays in emulation mode, and the 16-bit runs of the code switch to native mode and back |
+| `native65816` | `rest`: with a 65816 the program runs in native mode from start to end, because the machine's ROM allows it (the Commander X16) or the machine has none (the SNES).  Without the key it stays in emulation mode, and the 16-bit runs of the code switch to native mode and back |
 | `encoding` | the default text encoding: `petscii`, `iso`, `atascii`, ... |
 | `output_type` | `PRG`, `RAW`, `XEX` or `LIBRARY`: the default of `%output`, and what the assembler is asked to write |
+| `output_extension` | (optional) of a `RAW` program's file instead of `.bin` (the `nes` target: `.nes`; `snes`: `.sfc`) |
 | `launcher` | `BASIC` or `NONE`: the default of `%launcher` |
 | `load_address` | the default of `%address` |
 | `memtop` | the default of `%memtop`: the program must end below it |
@@ -91,13 +104,21 @@ Numbers are decimal, `$hex`, `0xhex` or `%binary`.  A list of addresses is
 | `overlay_loader` | (optional) an assembly file beside the target file: the loader of a program with overlays, assembled as `name.prg` with `p8_entry` and the macro `p8_file` defined; `name.non` then has the main program in it too.  Without it `name.prg` is the main program and `name.non` has the overlays only |
 | `image_size`, `image_ext` | (optional) for a machine whose program file is the image of a whole cartridge: p8c writes one file of that size, filled with `$ff`, with the program at its end (the extension, `.bin` unless given).  A program with overlays has its banks in the same file.  `-noimage` gives the program alone.  (`overlay_image_size` and `overlay_image_ext` are read as well: the keys' earlier names.) |
 | `fixed_blocks_apart` | (optional) `true`: a block at an address (`name $fdfe { ... }`) is placed there out of line, and what comes after it in the program goes on where the program was (without it, as with `prog8c`, the rest of the program follows the block).  The assembler refuses a block that lies where the program is.  `sys.progend()` is then the end of the program without such blocks, so this is for a machine whose program is ROM. |
+| `image_header` | (optional) bytes that the image's file begins with, as pairs of hex digits (an iNES header: the `nesmmc1` target); they do not count in `image_size` |
+| `image_bank_size`, `image_bank_tail` | (optional) for a cartridge that may start with any bank where the fixed one belongs: that many bytes of the image's end (the vectors, and code the reset goes through) are also put at the end of every bank of that size; a bank that has no room for them is an error |
 | `overlay_image_first` | (optional) for overlays that are banks of a cartridge: the number of the bank at the start of the image |
 | `overlay_store` | (optional) where the overlays are kept, for a support file that wants to know (the MEGA65: an address beyond 64 KB) |
+| `overlay_calls` | (optional) `far`: the overlays are banks of the program that are all in memory at once, and a `jsr` does not leave its bank (the 65816: the `snes` target).  Every `jsr`, `jmp` and `bra` in an overlay's code is written as the macro `p8far_jsr`, `p8far_jmp` or `p8far_bra`, which the target defines (`asm_symbols`) and which writes a plain instruction within a bank and a long call out of it.  A call through a pointer goes to `prog8_far_through` in the main program.  Data is never in such an overlay |
+| `overlay_head` | (optional) lines that every overlay begins with (`%n` is its number): the SNES's `rtl` and `rts` that a call from another bank returns through |
+| `snes_checksum_at` | (optional) where in the file the four bytes of a SNES header's checksum are (`$7fdc`): p8c puts the 16-bit sum of the file's bytes there, and its complement before it, in a program's file with or without overlays |
+| `image_main` | (optional) `first`: the main program is the image's first bank and the overlays follow (`overlay_image_first = 0` puts overlay 1 right behind it); without it the main program is at the image's end |
+| `image_plain` | (optional) `false`: a program without overlays is not made an image of `image_size` bytes; the assembler's file is the program |
 | `overlay_support` | (optional) an assembly file that is included in a program with overlays (what the thunk calls), after `p8_overlay_window`, `p8_overlay_size`, `p8_overlay_select`, `p8_overlay_store`, the table `p8_overlay_sizes` (a word for each overlay: the bytes of its code) and the macro `p8_overlay_file` |
 | `far_address_bits` | (optional) how many bits an address of data can have on a machine with memory beyond 64 KB (24, 28); a long is such an address when the program's CPU is the 65816 or the 45GS02 |
 | `virtual_registers_zp` | (optional) the zero page address R0-R15 are moved to when the program has the zero page to itself (`%zeropage kernalsafe` or `full`) |
 | `bss_goldenram_start`, `bss_goldenram_end` | the memory `-varsgolden` puts the variables without an initial value in |
 | `bss_highram_start`, `bss_highram_end` | the same for `-varshigh N` (N: the RAM bank, for the library's startup code) |
+| `romable` | (optional) `true`: for a machine whose programs are always ROM (the NES, the SNES, the GameTank).  Every program is built as if it said `%option romable`: the assembler stops at an instruction that writes into the program.  p8p8's own |
 | `vars_golden` | (optional) `true`: for a machine whose program is ROM.  The variables go to the golden ram (`bss_goldenram_start`, `bss_goldenram_end`) when no option (`-varsgolden`, `-varshigh`, `-varsaddress`) and no `%varsaddress` says where, and a variable with an initial value is with them wherever they go and gets its value from code at the start (an array or string with values stays in the program).  A program with `%option romable` then needs no option either. |
 | `vars_address` | where those variables go when no option says so (`-varsaddress` on the command line) |
 | `library` | the directory of the machine's own library modules (syslib and so on).  Without it: `<lib>/<name>`.  The modules all machines share come from `-lib` |

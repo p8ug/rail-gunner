@@ -25,7 +25,7 @@
 
 ## Validation and packaging
 
-- Run `make check test` with upstream p8p8 0.9.0 and 64tass on the path,
+- Run `make check test` with upstream p8p8 0.9.1 and 64tass on the path,
   and `make test-nes test-snes`: `sh tools/ci/build.sh` is what a release runs.
   Use X16Emu R49 at 8 MHz and 512 KB and upstream GameTankEmulator for play
   checks. Exercise row 24, starts at waves 1, 6, and 12, both side walls,

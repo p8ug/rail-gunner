@@ -81,8 +81,12 @@
 #     MAME and compares with tests/expected/snes.txt: about two minutes.
 #
 # test-genesis:
-#     builds the Genesis version and looks at the image's header.  When MAME
-#     is there it also runs tests/genesis_test.py in MAME and compares with
+#     builds the Genesis version and looks at the image's header.  When
+#     blastem is there it runs tests/genesis_blastem.py: the image in
+#     BlastEm's debugger for 20 seconds, with a window, which fails when
+#     BlastEm reports anything (BlastEm, like a console, stops on uses of
+#     the picture chip that MAME allows).  When
+#     MAME is there it also runs tests/genesis_test.py in MAME and compares with
 #     tests/expected/genesis.txt: about four minutes.
 #
 # clean:
@@ -212,11 +216,13 @@ test-snes: $(SNESROM)
 	python3 tools/check_image.py $(SNESROM)
 	python3 tests/snes_test.py --compare tests/expected/snes.txt
 
-# The Genesis version: the image's header, and in MAME when MAME is there.
+# The Genesis version: the image's header, in BlastEm's debugger when blastem
+# is there, and in MAME when MAME is there.
 # (the tools ask the compiler that built it where its library is)
 test-genesis: export P8P8_PCC = $(PCC)
 test-genesis: $(GENROM)
 	python3 tools/check_image.py $(GENROM)
+	python3 tests/genesis_blastem.py --image $(GENROM)
 	python3 tests/genesis_test.py --compare tests/expected/genesis.txt
 
 #

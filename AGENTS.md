@@ -30,12 +30,17 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
   (`-target nesmmc1`), for the SNES (`-target snes`) and for the Sega
   Genesis (`-target genesis`).  See "The NES version", "The SNES version"
   and "The Genesis version" below.
-- Use upstream p8p8 0.9.0 (`p8c`) and 64tass for all five versions and
+- Use upstream p8p8 0.9.1 (`p8c`) and 64tass for all five versions and
   for releases: it is what CI downloads (`tools/ci/build.sh`).  The X16
   and the GameTank version build with 0.7.0 too; the NES and the SNES
-  version need 0.8.0, the Genesis version 0.9.0 (release 1.2.0 was built
-  with 0.8.0, which makes the same X16 program). The bundled p8p8 0.6.0 in `build.sh` and `build.cmd`
-  supports the offline X16 build. GameTank uses p8p8's `gametank` target and
+  version need 0.8.0, the Genesis version 0.9.1 (0.9.0 makes a Genesis
+  program that shows nothing on a console or a MiSTer).  Release 1.2.0 was
+  built with 0.8.0, which makes the same X16 program as 0.9.0; 0.9.1 makes
+  a different one (faster 6502 code).  The bundled p8p8 0.9.1
+  (`tools/linux/p8p8`, `tools/windows/p8p8`, its source in `tools/source`)
+  is for the offline X16 build, `build.sh` and `build.cmd`; CI checks that
+  it makes the same X16 program as the p8p8 that CI downloads, so a move
+  to another p8p8 moves the bundled one too (`tools/UPSTREAM.md`). GameTank uses p8p8's `gametank` target and
   overlays. Use `prog8c -libsearch` and the reference files to look up the
   Prog8 standard library.
 - This project uses `make` with instructions written in the `Makefile`.
@@ -173,9 +178,11 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
 
 - `make genesis` builds `build/genesis/rail_gunner.gen` from `src/genesis/`
   and `src/68000/`.  It is not part of `make`, `make check` or `make test`,
-  and is packaged as of 1.3.0. It needs p8p8 0.9.0 or later, which has the
-  `genesis` target, and `vasmm68k_mot` and `vlink`, which the compiler
-  runs and p8p8 does not come with.  Both workflows build them
+  and is packaged as of 1.3.0. It needs p8p8 0.9.1 or later, which has the
+  `genesis` target (0.9.0's program reads the picture chip while it is set
+  up for writing, which freezes a console, a MiSTer and BlastEm), and
+  `vasmm68k_mot` and `vlink`, which the compiler runs and p8p8 does not
+  come with.  Both workflows build them
   (`gillham/vbcc_vasm_vlink`), and CI fails when the Genesis version is
   not built.
 - Read `.context/genesis_sdk.md` before changing it.
@@ -349,7 +356,11 @@ for its speed, pause, the end of a game and the saved scores.
   compares with `tests/expected/snes.txt`.  About two minutes.
 - `make test-genesis` checks the image's header and, when MAME is there,
   runs the Genesis version in MAME and compares with
-  `tests/expected/genesis.txt`.  About four minutes.  Its floors for the
+  `tests/expected/genesis.txt`.  About four minutes.  When BlastEm
+  (`blastem`) is there, it first runs the image in BlastEm's debugger for
+  20 seconds, with a window (`tests/genesis_blastem.py`): BlastEm stops a
+  program that uses the picture chip in a way that a console does not
+  allow and MAME and RetroArch let through.  Its floors for the
   speed are low while the compiler's 68000 code is being made faster.
 - A change to `src/nes/pages.p8`, `screens_platform.p8` or `text.p8`
   changes the pages of the NES and the SNES version: run both.

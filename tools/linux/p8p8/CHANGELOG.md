@@ -1,5 +1,392 @@
 # Changes
 
+## 0.9.1
+
+Level with upstream's master at 18f5e1875 (2026-12-02; the library is that
+of e42f04c72, which upstream has not changed since) and the LLVM branch at
+61da17e5b (2026-11-29).
+
+### Fixed
+
+- Genesis: programs showed nothing on a real machine, on an FPGA one
+  (MiSTer) and in BlastEm, though they ran in MAME and RetroArch.  The
+  library's start and its text routines cleared the picture chip's memory
+  with `clr` on the data port; the 68000 reads before it clears, and the
+  chip never answers a read while it is set up for writing.  The library
+  writes the zeros from a register now, and the 68000 code generator (every
+  68000 machine) uses `clr` only on the program's own variables: a zero
+  to an address or through a pointer is `move #0,`.  A program built with
+  0.9.0 has to be built again.  `make genesisports` looks for such a `clr`
+  in built ROMs.  The start also clears all of the RAM.
+
+- C64: a program with floating point could have a variable in a zero page
+  cell that the BASIC ROM's float routines write to, and then never end or
+  compute nonsense (a loop counter at `$0d` is cleared whenever an integer
+  becomes a float).  The list of cells that are free with floats
+  (`%zeropage floatsafe`, the default when `floats` is imported) no longer
+  has `$07`, `$0d`, `$14`-`$15`, `$47`, `$4e`-`$52` and `$73`-`$8a`.
+
+### Changed
+
+- Faster 6502 code, measured with `make cbench` on the C64 (seconds before
+  and after): crc32 14.46 to 4.24, crc8 2.44 to 1.95, crc16 2.62 to 2.38.
+  A long variable is changed where it is (`l <<= 1`, `l ^= value`,
+  `l += value`), a long is shifted by whole bytes with byte moves, loads
+  and stores that only a loop's first, pessimistic reading needed are
+  dropped in nested loops too, a word counts down to zero with one `dec`
+  most rounds, a test of the top bit is `bit`.  The end of a `for` loop
+  over a word is five cycles shorter each round (sieve 21.97 to 21.26).
+- README: where vasm and vlink come from, how they are built, an action
+  that builds them in a GitHub workflow, and what their licence means for
+  a program that is sold.
+
+### Added
+
+- `make cbench`: the benchmarks of C-Bench-64 that upstream has in Prog8,
+  for the C64, built by p8c, by the reference compiler and by Oscar64 where
+  it is installed, and timed to the cycle in VICE.
+
+## 0.9.0
+
+Level with upstream's master at e901a5a35 (2026-11-30; the library is that
+of e42f04c72, which the two commits since did not change) and the LLVM
+branch at 61da17e5b (2026-11-29; in its library only a comment changed
+since 3ddf18aec).
+
+### Added
+
+- `p8fmt` (`tools/p8fmt.py`, installed beside `p8c` where there is a
+  `python3`), experimental: a formatter for Prog8 source with one fixed style, as `black`
+  is for Python: four spaces for each level, the brace at the end of the
+  line, `} else {`, one space around operators.  Comments, strings and
+  assembly are not touched, `; fmt: off` and `; fmt: on` keep a hand-made
+  table as it is, and no file is written unless the result has the same
+  tokens and comments as the original.  `--check` and `--diff` for a
+  Makefile or a commit hook.  `make fmtcheck` runs it over every source
+  here and has `p8c` compare the parse trees.
+- The Windows archive has `p8size` and `p8fmt` too (`bin\p8size.cmd`,
+  `bin\p8fmt.cmd`, which run the scripts with the `python` of the `PATH`),
+  as the archives for macOS and Linux have.
+- A target for the Sega Genesis / Mega Drive, a beginning: `-target genesis`
+  builds a cartridge (`name.gen`) with the 68000 code generator, vasm and
+  vlink.  The code is in the ROM; variables are in the machine's 64 KB of
+  RAM, those with values too (the startup code copies them from the ROM),
+  so nothing about a program has to change.  `textio` writes 40 by 28
+  characters on the picture chip's layer A, in the OSCII font and four
+  colours.  The picture chip is written at any time, so there is no draw
+  queue: `genesis.tiles`, `palette`, `cell`, `cells`, `map_clear`,
+  `scroll`, 80 sprites (`genesis.sprite`, `sprite_size`), the controllers
+  of three or six buttons (`genesis.update_inputs`), a routine in the
+  vertical blank (`genesis.on_vblank`), sound from the sound generator and
+  the FM chip (`genesis.tone`, `noise`, `fm_tone`), 8 KB of battery RAM in
+  a program that imports `genesissave`, and the game's name in the header
+  (a macro `p8_genesis_title`).  `make genesiscmp` runs the test programs
+  in MAME (`tests/genesisrun.sh`, no ROM file needed) and compares with
+  the host; `make genesissound` checks the tones in MAME's recording.
+  `docs/GENESIS.md` has the rest, and `lib/docs/genesis_sdk.md` is the
+  guide for writing a game.
+- The 68000 code generator straightens a branch to a label where only a
+  jump is (the end of every loop that is left with `break` or by a
+  condition), on all 68000 machines.  On the Genesis the variables are
+  where an address of 16 bits reaches them.
+- The 68000 code generator and loops over arrays: the address of an array
+  that a loop indexes is loaded into an address register once in the
+  subroutine, a variable or argument that a loop uses gets a data register
+  before one that is only used outside, and a byte variable in a register
+  is an index as it is.  A loop over game objects in byte arrays that took
+  236 frames on the Genesis takes 150 with all of the above.
+- The 68000 code generator gives a subroutine a stack frame only when it
+  can run again before it has returned (it calls itself, directly or
+  through others).  The others keep their variables in memory under their
+  names: no `link` and `unlk`, and the third and later arguments are used
+  where the caller put them.  20000 calls each of a subroutine with four
+  byte arguments and of one with one: 105 frames before, 86 after.
+- The 68000 code generator: a subroutine that calls nothing uses three
+  data registers without saving them, so a short one saves and restores
+  none; an argument that arrives in a register stays in one there.  The
+  same 20000 calls: 72 frames.
+- The 68000 code generator: a value that is loaded and then made wider
+  (a byte used in word arithmetic, a word added to an address) is widened
+  in the register it is in, without a second register and without a cell
+  in memory when the registers have run out.  The same 20000 calls: 68
+  frames.
+
+### Fixed
+
+- `%assert` outside a block: a builtin function (`len("abc")`) or a name of
+  the program (`main.COUNT`) in it was "not a compile-time constant".
+  (Upstream fixed a crash of its own for the same lines in e901a5a35.)
+
+### Known problems
+
+- `p8fmt` is experimental: its style may still change, so what it leaves
+  alone today a later version may rewrite.
+- The Genesis target is new: the library's routines and memory layout may
+  still change.
+- Building p8p8 from its sources with `prog8c-llvm` needs one whose
+  virtual registers do not stop at 99000 (the LLVM branch after
+  2026-11-29): the sources need more than the 98999 that the compiler had
+  for a whole program before ("register pool depleted").  Building from
+  the seed is not affected.
+
+## 0.8.0
+
+Level with upstream's master at e42f04c72 (2026-11-29) and the LLVM branch
+at 3ddf18aec (2026-11-28).
+
+### Added
+
+- `swap()` of struct variables and of elements of struct arrays, as
+  upstream has it now: three copies through a struct instance of its own.
+  (Before, p8c accepted it and exchanged the wrong bytes.)
+- `p8c -target list` prints the targets that the library has, each with
+  its processor.  The message for an unknown target points to it.  p8p8's
+  own.
+- A target for the NES, a beginning: `-target nes` builds an iNES file
+  (`name.nes`) for a cartridge without a mapper, 32 KB of program and CHR
+  RAM.  `textio` writes through the PPU in the vertical blank and scrolls
+  with its scroll register: 28 by 26 characters, inside what a television
+  shows, in the OSCII font (the C64's lowercase set with the rest of
+  ASCII; reversed text too).  A draw queue takes what is to change on the
+  screen and the vertical blank writes it, as much as it has the time for:
+  `nes.queue_tile`, `queue_fill`, `queue_tiles`, `queue_text`,
+  `queue_attribute`, `queue_palette`, `queue_patterns` and
+  `await_draw_queue`.  Sprites (`nes.sprite_tile`, `sprite_position`),
+  `nes.scroll`, `nes.tone`, `noise` and `sound_off`;
+  `nes.update_inputs()` reads the controllers (the buttons that are down
+  and the ones that went down since the last call), `nes.pad()` one of them; the clock is the count of vertical blanks.  No floats, no keyboard, and what has
+  values in the source (arrays, strings, structs) is in the ROM.
+  `make nescmp` runs the test programs in nes_py (`tests/nesrun.py`) and
+  compares with the host: 50 print the same, 17 write to such data.
+  `docs/NES.md` has the rest.
+- `-target nesmmc1`: the NES with a cartridge that has the MMC1 chip.  The
+  variables are in the cartridge's 8 KB of RAM, the main program is the
+  last bank of 16 KB, and blocks with `%overlay 1` to `15` are the other
+  banks (256 KB in all), switched by the thunks as on the GameTank.
+  `nes.prg_bank(n)` brings a bank in as data.  `make nescmpmmc1` runs the
+  test programs and five of the overlays' in nes_py.
+- A target for the SNES, a beginning: `-target snes` builds a 32 KB
+  cartridge (`name.sfc`) of 65816 code that runs in native mode, in the
+  ROM's fast copy (bank `$80`).  `textio`
+  prints on the picture chip's layer 3, in front of the two layers that are
+  the program's: 28 by 26 characters in the OSCII font, in eight colours,
+  reversed too.  The screen is kept in RAM and sent to the chip by DMA in
+  the vertical blank after a change, so it can be read back (`txt.getchr`,
+  `txt.getclr`).  Two layers of tiles with a draw queue that the vertical
+  blank sends by DMA (`snes.queue_tiles`, `queue_tiles_down`, `queue_fill`,
+  `queue_fill_down`, `queue_tile`, `queue_palette`, `await_draw_queue`),
+  or a copy of a layer's map in RAM that is sent whole after a change
+  (`snes.cell`, `cell_get`, `map_clear`),
+  `snes.vram_copy`, `vram_fill`, `vram_read` and `palette` for when
+  nothing is shown, scrolling (`snes.scroll1_x` ...), and 128 sprites
+  (`snes.sprite_tile`, `sprite_position`, `sprite_large`, `sprite_hide`).
+  Sound: a driver of 29 bytes for the sound processor and four waves
+  (`snes.tone`, `wave`, `noise`, `sound_off`, `dsp`).
+  The header's title is the program's where it has a block `snesheader`
+  with `title = "..."`.
+  2 KB of battery RAM for saved games in a program that imports
+  `snessave` (`snessave.ram`), and the header's
+  checksum is filled in.
+  `snes.pad()` and `snes.update_inputs()` for the
+  controllers; the clock is the count of vertical blanks.  The 128 KB of
+  RAM beyond the variables' 8 KB are far memory (`@($7f0000)`, `farmem`).
+  `%overlay 1` to `7` put code into the cartridge's other banks (256 KB):
+  all banks are in memory at once there, and the assembler writes a long
+  call wherever one leaves its bank (the target's `overlay_calls = far`).
+  Bytes behind a label in such a block are data in that bank
+  (`snes.source_bank`, far addresses).  `make snescmp` runs
+  the test programs in MAME (`tests/snesrun.sh`) and compares with the
+  host: 66 print the same.  `docs/SNES.md` has the rest, and
+  `lib/docs/snes_sdk.md` is the guide for writing a game.
+- `nes.on_vblank(&routine)` and `snes.on_vblank(&routine)`: a routine of
+  the program's that the vertical blank calls, for a game that writes to
+  the picture chip itself.  A frame that takes too long then costs its
+  own time, not a whole frame more.  On the NES the library sets the
+  scroll position and the PPU's registers after it.
+- `snes.map_hold(layer)` and `snes.map_changed(layer)`: a layer's copy in
+  RAM is kept back until the picture in it is whole, and a program that
+  writes into the copy itself has a way to say so.  `snes.font()` and
+  `nes.font()` give the address of the library's font.
+- `nesmmc1`: the last page of the cartridge's RAM is `nes.save`, for saved
+  games; the header says "battery" and the variables have 7936 bytes.
+- The library has guides for writing a game: `lib/docs/nes_sdk.md` and
+  `lib/docs/gametank_sdk.md` (the second from the game Rail Gunner).
+- Programs for the NES and the GameTank are built as with
+  `%option romable` without saying so: the target file's `romable = true`.
+  The build stops where a program writes into itself (an array or string
+  with values, `math.rnd()`), where it built before and the write did
+  nothing.  A program that has the option is built as before.
+- GameTank: the target file's `memtop` is `$fd00`, where the startup code
+  is, so a program need not say `%memtop $fd00`.  One that did not and was
+  longer was built over the startup code without a message; it is refused
+  now ("Program too long").
+- Target files: `image_header` (bytes before a cartridge's image: an iNES
+  header), and `image_bank_size` with `image_bank_tail` (the image's last
+  bytes at the end of every bank).
+- A 6502 target file's `output_extension` names a `RAW` program's file
+  (`.nes`).
+
+### Changed
+
+- A field of a struct variable (`p.x`) is read and written at its address,
+  not through a pointer, as upstream does it now.  On a 6502 that is
+  absolute addressing: a small test program went from 593 to 559 bytes on
+  the X16 (upstream's compiler: 597).
+- The library is upstream's of 2026-11-28.  `arena` on the 68000 machines
+  (and the virtual machine) takes the arena it works on as its first
+  argument, an `arena.Arena` of the caller's: `arena.init(&&a, base,
+  size)`, `arena.alloc(&&a, size)`, `arena.reset(&&a)`.  The llvm32 and
+  llvm64 one too.  The 6502 arena is as it was.
+- `qemu68k`: a program ends through the library's new
+  `p8_sys_startup.terminate`, as upstream's do.
+
+### Fixed
+
+- NES: `txt.rvs_on()` and `txt.rvs_off()` did nothing (they print the
+  codes 18 and 146, which `txt.chrout` did not know).
+- A ROM program (`%option romable`, or a target that is always ROM) that
+  writes to far memory on the 65816 did not assemble: the check for writes
+  into the program took `[pointer]` and `@l address` for addresses.
+- The address of a variable in far memory (`&map`, with
+  `&ubyte[2000] map = $7f0000`) lost its bank where it was an argument of
+  a call or part of an expression: it was taken as a pointer of 16 bits and
+  widened.  It is a long constant now, as in an assignment.
+
+### Known problems
+
+- The `c64os` target builds no program: its modules are older than the
+  standard library they sit on (`cx16.r0r1sl` and others are not there).
+- The NES and SNES targets are new: the library's routines and memory
+  layout may still change.
+
+## 0.7.0
+
+### Added
+
+- GameTank: more of the GameTank SDK as Prog8 modules, with the SDK's
+  names: `gametank_input` (gamepads and paddles), `gametank_banking`,
+  `gametank_draw` (the blitter, directly), `gametank_sprites` (sprite
+  sheets in sprite ram, frame tables), `gametank_drawqueue` (blits that
+  the blitter's interrupt starts one after another), `gametank_text` (the
+  SDK's 8 by 8 font), `gametank_random` (the SDK's numbers, for programs
+  converted from C), `gametank_persist` (saves in the cartridge's flash),
+  `gametank_midi_fm` (the SDK's older music player) and `gametank_util`;
+  and `zlib`, an inflate for the 6502 (zlib6502, see the target's
+  `NOTICE.md`).
+- The signed remainder (`%` of `byte` and `word` values) on the 6502,
+  65C02, 65816 and 45GS02 machines.  It stopped the code generator
+  ("instruction not supported yet: mods"); upstream does not have it on a
+  6502 either.  The result is as on the other CPUs: the remainder of the
+  two without their signs, with the sign of the first.
+- `sys.entropy()` on every target but the two Amigas: a `uword` to seed
+  the random generator with (`math.rndseed(sys.entropy(), sys.entropy())`),
+  another one at every call.  It is mixed from what the machine has: the
+  raster line, timers and the jiffy clock on the Commodores, POKEY's
+  random register on the Atari, the KERNAL's `entropy_get` on the X16,
+  the clock, the mouse and the VIA on the Macintosh, the 200 Hz clock on
+  the ST, `sys.ticks()` on the Z80, 6809 and 8086 machines and the host,
+  the monitor's key-wait count on the Apple II.  Where a machine has
+  nothing of the kind (`f256`, `rp6502`, `w65c816sxb`, `qemu68k`,
+  `virtual`) the numbers are the same at every start.  p8p8's own: not in
+  upstream's library.
+- `-map` for the 8086 machines: the map of a `.COM` program has its
+  addresses; that of an `.EXE`, whose code and data are a segment each, is
+  one of sections, as on the 68000.
+- `diskio` for the Atari 8-bit computers, through the OS's CIO calls: it
+  works with whatever DOS is loaded (and with other devices that have
+  files, as `H:`).  Files read and written, lines, whole files, the
+  directory's list, delete, rename, exists.  No position in a file: the
+  DOSes count in sectors.
+- `diskio` for the Apple II with DOS 3.3, through DOS's file manager (and
+  RWTS for the catalog's list).  DOS 3.3 keeps no length of a file, so
+  `diskio.file_type` says what `f_open_w` makes: `BINARY` (a B file with
+  the address and length that BSAVE writes; every byte comes back as
+  written) or `TEXT` (a T file as Applesoft writes them: bit 7 set, ended
+  by a 0 byte).
+- The Apple II with ProDOS as a target (`-target prodos`): the machine and
+  its library are the `appleii` target's; the program is a system program
+  (a SYS file for `$2000`, memory up to `$bf00`) that ends with ProDOS's
+  QUIT, and `diskio` is ProDOS's MLI: files of any type (`file_type`,
+  `aux_type`), exact lengths, `f_seek` and `f_tell`, directories (`chdir`,
+  `mkdir`, `rmdir`, `curdir`) and their list.
+- A 6502 machine's target file that names another machine's library
+  (`library = ../appleii`) has its own directory searched first, as the
+  other CPUs' have: `prodos` has only its `diskio` there.
+
+- A target for the Atari ST: `-target atarist` builds a GEMDOS program
+  (`.tos`) for a 68000 with p8p8's 68000 code generator and vasm
+  (`-Ftos`).  `textio` is on the VT-52 console and follows the screen's
+  mode: 40 columns and 16 colours, 80 and 4, or 80 in black and white
+  (`txt.width`, `txt.colors`; `txt.color` makes of a colour what the mode
+  has).  `-run` starts Hatari.  `make stcmp` and `make stscreen` test it in
+  Hatari, under a TOS image or its EmuTOS.  `diskio` is on GEMDOS's file
+  handles, with longs for sizes and addresses (more than 64 KB in a file
+  or in one read), and `sys.argc()`/`sys.argv()` have the command line.
+  No GEM yet.
+- A target for the classic Macintosh: `-target macplus` builds an
+  application for a Macintosh Plus or a later 68000 Macintosh (System 4.1
+  or later), as a MacBinary file (`name.bin`), with p8p8's 68000 code
+  generator and vasm.  The program relocates itself when it starts.
+  `textio` is a window of 80 columns and 25 lines in Monaco 9, black on
+  white, with inverse text; the window can be moved, there is a menu
+  bar with the desk accessories and Quit, command-Q or command-period
+  ends the program, and at the program's end the window
+  stays until a key is pressed.  Floats are the 68000 routines.
+  `diskio` is on the File Manager: a file's data fork, longs for sizes
+  and addresses, folders (`chdir`, `mkdir`, `rmdir`, `curdir`) and their
+  lists with `*` and `?` patterns; a new file gets the type and creator in
+  `diskio.file_type` and `diskio.file_creator` (a TeachText text file).
+  No menus or drawing yet.  `math`'s five `_rom` names (`rndseed_rom`,
+  `rnd_rom` and the others), `txt.setclr`, `txt.getclr` and `txt.setcc` are there for programs that
+  are written for other machines too; `atarist` has the five `_rom`
+  names as well.  `make maccmp` tests it on a Macintosh
+  Plus in MAME (docs/MACPLUS.md).
+- Floats for the 68000 machines that have no FPU: the Amiga 500 and the
+  Atari ST build programs with floats now, with routines of p8p8's own
+  (IEEE singles; add, subtract, multiply and divide rounded as an FPU
+  rounds a single; the functions of `floats` right to six or seven
+  digits).  `-floats soft` builds that way for `amiga1200` and `qemu68k`
+  too; `-floats hard` on `amiga500` is the program for a 68020 with an FPU
+  that it was before, and that upstream builds.
+
+### Fixed
+
+- 65816: a run of 16-bit code that named no register made the code
+  generator write into memory that was not its own; in one of upstream's
+  test programs (`testforloops.p8`) a variable's name in the assembly was
+  damaged by it and the program did not assemble.
+- GameTank: the startup code makes the three pins that switch the
+  cartridge's bank outputs (the VIA's data direction register).  Without
+  it banking did not work on the machine itself; the emulators did not
+  show it.
+- `macplus`: when the window was drawn again (after a desk accessory or
+  another window had covered it), a character that the font has no picture
+  of (those below 32, put there with `txt.setchr`) moved the rest of its
+  line to the left.  Such a character is now drawn alone at its place, and
+  putting one over another character clears the cell.
+- 68000 code generator: a byte or word argument for an address register
+  went through d0 after d0 had its own argument (seen with an `asmsub`
+  that takes a `uword` in `A0` and something else in `D0`).
+- 68000 machines: `sqrt()` of a uword could give 255, depending on what the
+  code before it had left in a register (a fixed copy of upstream's
+  routine is in the library's `common/`).
+- Apple II, DOS 3.3: writing a file with `diskio` left the rest of a track
+  (15 sectors) marked as used each time, so a disk filled up from writing
+  one small file again and again.  A new file was opened twice, and the
+  second time DOS forgot the track it had set aside.
+- Apple II, DOS 3.3: a program that printed something and was started with
+  `BRUN` did not get back to BASIC when it ended.  DOS's note of the stack
+  pointer is now put back as the program found it.
+- Atari: `diskio.rename` with a device before the new name
+  (`"D2:OLD.TMP"` to `"D2:NEW.TXT"`) made a file named after the device
+  (`D2`): the DOS takes the new name without one, and read it up to the
+  colon.  The library leaves the device off the new name now.
+
+### Known problems
+
+- The `c64os` target builds no program: its modules are older than the
+  standard library they sit on (`cx16.r0r1sl` and others are not there).
+
 ## 0.6.0
 
 ### Added

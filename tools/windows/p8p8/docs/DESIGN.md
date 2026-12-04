@@ -164,7 +164,11 @@ own it is poor code.  All of the quality comes from the passes that run
 over each subroutine's lines before they are written out:
 
 - **Jumps:** threading, branches around jumps, unreachable code, labels
-  nothing names, a call followed by a return as a jump.
+  nothing names, a call followed by a return as a jump.  A branch to a
+  local label that only jumps on goes where the jump goes (`bne + / inc hi
+  / + / jmp top`: the end of a loop over a word), and a local label moves
+  behind a branch that nobody who comes to it can take (`bne + / lda hi /
+  cmp / + / beq done`).
 - **Forward, with value numbers** for A, X, Y, the cells, plain variables,
   the virtual registers and the scratch pointer: a load of what a register
   already holds goes, a cell that is a copy of a variable is read as the
@@ -172,7 +176,14 @@ over each subroutine's lines before they are written out:
 - **Backward, with liveness** of A, X, Y, the flags, the carry and the
   scratch pointer: a load or transfer nobody uses goes, as does a store to
   a cell that is written again first.  What is known at each label is kept
-  from one pass to the next, so loops are understood on the second round.
+  from one pass to the next.  For loops that is not enough: a branch back
+  to a label the pass has not come by must assume that everything is
+  needed, and a loop inside a loop then needs everything for ever, because
+  its head says what its own branch back said.  So at the end the pass
+  runs on a copy of the lines with every label saying "nothing needed",
+  again and again until the labels say the same twice (the least that is
+  true), and then once for real with that (`loop_liveness`; if it does not
+  settle in twelve rounds, the old two rounds are done instead).
 - **Stores:** a value stored to a cell and then to a variable is stored to
   the variable; a value stored from both arms of a test is stored once.
 - **Operands in place:** a memory operand used where it is instead of by
@@ -181,6 +192,15 @@ over each subroutine's lines before they are written out:
 
 Lines the generator does not understand (inline assembly, a few runtime
 sequences) are opaque to the passes: everything is forgotten there.
+
+A **long** variable is changed where it is (`l <<= 1`, `l ^= constant`,
+`l += w`): for a 6502 the IR generator writes the in-memory instructions
+for it that bytes and words always had (`lslm.l`, `xorm.l`, `addm.l` ...),
+because the generator works byte by byte on the variable anyway and the
+copy into a register's cell and back was most of the cost.  (Not for the
+other CPUs: their generators have registers that hold a long.)  A long
+shifted by 8 bits or more has its bytes moved, and what is left is a shift
+of fewer than 8.
 
 ### What a call may change
 
@@ -342,9 +362,146 @@ without an operating system), the Amiga 1200 and the Amiga 500.
   library's assembly text uses.  vasm writes the hunk file itself.
 - The Amiga 500 has a 68000, which multiplies and divides words only: for
   longs the code calls the routines of the library's `m68k_prog8_longmath`
-  (they use utility.library where there is one).  A program with floats is
-  assembled for a 68020 with an FPU there too, as the reference compiler
-  does it: the floats library needs both.
+  (they use utility.library where there is one).
+- Floats without an FPU (`gen68k.soft`: the default for `amiga500` and
+  `atarist`, whose 68000 cannot have one; `-floats soft` elsewhere).  A
+  float is the same IEEE single in memory.  A float register's cell holds
+  its 32 bits, and every operation is a call of a routine of
+  `lib/common/m68k_softfloat.asm` with the operands in d0 and d1 and the
+  result in d0 (add, subtract, multiply, divide, compare, sign, to and from
+  a long, square root; rounded to nearest even, no denormals).  Moves go
+  from memory to memory, so that d0 and d1 can still hold a call's other
+  results.  Where the IR names an FPU register (an asmsub's `@FP0`, the
+  floats among several results) the float is in a cell of `p8f_fp`; a
+  subroutine's one float result is in d0 as well.  A constant is its bits,
+  which the generator works out from the compiler's double.  `%import
+  floats` reads `floats_soft.p8` then (`importer.soft_floats`), where the
+  functions are Prog8 on that arithmetic: series after bringing the
+  argument into a small range, with the constants of the range in two
+  parts so that large arguments keep their digits.  With `-floats hard`
+  on the Amiga 500 a program with floats is assembled for a 68020 with an
+  FPU, as the reference compiler does it.
+- The Macintosh (`macplus`, a target of p8p8's own) is built as the Atari ST
+  is, and then wrapped.  An application is resources (CODE 0 with the jump
+  table, CODE 1 with the program, SIZE) in a file's resource fork, and the
+  Segment Loader relocates nothing.  The generator's code has absolute
+  addresses, so the assembler is asked for a TOS program file, which has
+  the list of the places that hold an address; `src/macapp.p8` puts text,
+  data and that list into CODE 1 and writes the fork in a MacBinary II
+  file (`name.bin`).  The program's first lines, which the generator
+  writes itself (`gen68k.mac_start`), are position independent: they ask
+  for the BSS (NewPtr, cleared) and walk the list, adding the program's
+  address to what points into text and data and the BSS's to the rest.
+  One segment may be longer than 32 KB, as nothing is called through the
+  jump table.  a5 is the system's on a Macintosh (QuickDraw's variables,
+  the jump table), so the frame pointer is a6 there (`gen68k.fp_name`),
+  and a5 cannot be an asmsub's register.  There is no console: the
+  library opens a window, draws the text in Monaco 9 and keeps a copy of
+  it to draw the window again (`macos` in the target's `syslib`); it
+  looks at the events while it prints and waits, and at the program's end
+  the window stays until a key or a click.  A file `p8p8.out` beside the
+  application gets a copy of the text and makes the program end without
+  waiting, with a mark in the system's Scratch8: that is how
+  `tests/macrun.sh` runs one in MAME (the application on a copy of a
+  system disk, named in the boot blocks as the shell).  Upstream's
+  `coroutines` keeps a5 as the frame pointer and is not there.  `diskio`
+  is the Atari ST's with the File Manager's calls under it (parameter
+  blocks, names with their length before them; the catalog call for
+  folders, lists and `exists`).
+- The Sega Genesis (`genesis`, a target of p8p8's own) is a cartridge: vasm
+  writes an ELF object, and vlink with the library's `link.ld` writes the
+  ROM's bytes, the code from address 0 and the data section laid out for
+  the RAM at `$ff0000` but stored after the code (`> ram AT> rom`); the
+  startup code copies it.  So variables with values are RAM and no check
+  for writes into the program is needed, unlike on the 6502 cartridges.
+  The generator sets no stack (the ROM's first vector does) and ends the
+  assembly with a call of the library's macro `p8_genesis_header`, which
+  writes the vectors and the header into a section that the script puts
+  first: called last, it sees the macros and symbols of the program (the
+  game's name, "has save RAM").  `main.genesis_cartridge` then fills the
+  file to a power of two and writes the ROM's end and the checksum into
+  the header.  `docs/GENESIS.md` has the machine's side.
+  The variables are linked into the last 32 KB of the address space
+  (`$ffff8000`, which the 68000's 24 address lines make `$ff8000`) when
+  they fit: there the generator writes them as `(name).w`, an absolute
+  address of 16 bits (`gen68k.near`; it adds up the variables' sizes
+  before any code is written, and `main` takes `link_far.ld` otherwise).
+- All 68000 targets: when the assembly is complete, `gen68k.thread_jumps`
+  goes over it once.  The IR ends a loop or a `break` with a branch to a
+  label where only a jump is; every branch to such a label (the IR's own,
+  `p8_label_gen_N`) is made a branch to where the jump goes, and then the
+  labels that nothing names, a jump right behind a jump and a jump to the
+  label that follows it are left out.
+- All 68000 targets, the registers of a subroutine (`gen68k.allocate`):
+  a mention of a variable inside a loop counts eight times when the data
+  registers are given out (`loop_marks`: the chunks between a branch and
+  the earlier label it goes to), so an argument that a loop compares with
+  is in a register and not in the frame.  The arrays that a loop indexes
+  get their addresses into the address registers that are left (a2 to a4),
+  once, at the subroutine's start, and an indexed access names that
+  register and needs no `lea`.  A byte variable's data register is kept
+  "clean", zeros above the byte (cleared at entry; every write to it is a
+  byte's), so the variable made wider for an index is the same register
+  and costs no instruction (`share_wide`, `share_wide_load`).  The last is
+  an assumption about every instruction the generator writes, so it is
+  checked: `clean_check` looks at each line that is written, and a
+  subroutine in which one writes more than a byte to such a register is
+  written again without it (`P8P8_CLEANLOG` in the environment reports
+  those; none in the test programs so far).
+- All 68000 targets, frames: a subroutine's variables and cells are in a
+  stack frame so that it can run a second time before its first run is
+  over.  `gen68k.find_reentered` works out for which subroutines that can
+  happen: those that are reached again along the calls that start in
+  them, where a call of an assembly routine, a call through a pointer and
+  a call of something unknown count as a call of every subroutine that
+  assembly text names or whose address is taken.  The others get no frame
+  (`static_home`): the variables that have no register stay in memory
+  under their names, which is where the caller puts the arguments anyway,
+  and the cells are in the static area.  No `link` and `unlk`, and an
+  argument that does not arrive in a register is used where it is.
+  (`P8P8_FRAMES` in the environment gives every subroutine its frame, to
+  compare.)  A routine that an interrupt calls is not seen by this: it
+  must not call a subroutine that the interrupted program may be in,
+  which was so before too, for the arguments.
+- All 68000 targets, leaves: a subroutine that calls nothing, that no
+  assembly text names, whose address is not taken and that is not jumped
+  into (`gen68k.find_leaves`) uses d2, d3 and d4 without saving them, so
+  a short one saves nothing.  A subroutine that calls such a leaf keeps
+  no variable in those three and no value there across the call
+  (`leaf_call`, `spans_leaf`; between the calls they serve as before),
+  and saves the three itself, because its own callers count on them: the
+  first version left that out, and a value was lost two calls up.  In a
+  leaf an argument that arrives in a register stays in one even when it
+  is used once.  `P8P8_SAVEALL` in the environment switches this off;
+  `P8P8_LEAFLOG` lists the leaves and `P8P8_LEAFMAX=n` frees only the
+  first n, to find one that goes wrong.
+- All 68000 targets, widening: the IR makes a byte a word (or a long)
+  with an instruction of its own, into a new register.  Where the narrow
+  value was put into a data register of its own by a plain load
+  (`def_instr`), that register is cleared before the load, and the wider
+  value is the register as it is: taken over when the narrow value ends
+  at the widening, shared while neither changes otherwise
+  (`share_wide_own`).  That again counts on only the value's own size
+  being written to the register from the load to the widening, and
+  `clean_check` watches those registers too, for as long (`wide8`,
+  `wide16`, set and cleared as the chunk's instructions are written).  A
+  value that is widened where no register is free for the wider one, and
+  that ends there, is widened in its register (`widen_in_place`:
+  `andi`, or `swap`/`clr.w`/`swap`), so that the wider value does not
+  live in memory.  A word index in a register of its own that ends at an
+  indexed access of a word array is doubled there with `add.w`.
+- The Atari ST (`atarist`, a target of p8p8's own) is the Amiga 500's 68000
+  with another system: vasm's `-Ftos` writes the GEMDOS program with its
+  relocations, so the code is what it is for the Amiga, absolute addresses
+  and all.  A TOS program's sections follow each other in memory as long as
+  they are, so the generator ends the text and the data with `even`.  The
+  stack is the library's business (`p8_sys_startup.init_system` finds the
+  base page, keeps the program and 16 KB of stack and gives the rest of the
+  memory back with Mshrink), as are the system calls: traps with their
+  arguments on the stack, which keep d3-d7 and a3-a7, so the library's
+  routines save d2 and a2 around them.  The 32 bit multiply and divide are
+  the Amiga 500's routines without utility.library.  Floats are refused:
+  the float code is for an FPU.
 - A block with `%option amiga_chipram` goes into sections of its own
   (`code_c`, `data_c`, `bss_c`), which AmigaOS loads into chip memory.  A
   call is always `jsr` with an absolute address, so it can cross sections.
@@ -729,6 +886,32 @@ start and the main program at its end (a program without overlays gets the
 same file, from `plain_image`; `-noimage` leaves the assembler's file); an overlay's run of the assembler
 begins with the overlay, the window being below the program.  The assembler
 is only run for the overlays that exist (there are 127 numbers).
+
+The SNES's overlays are banks too, but nothing chooses them: the 65816 has
+all of them in its 16 MB at once, and what it cannot do is leave a bank with
+a `jsr`.  So the target says `overlay_calls = far`, and the generator does
+not decide which calls leave an overlay: `far_calls` rewrites every `jsr`,
+`jmp` and `bra` of the overlays' text that names something as a macro
+(`#p8far_jsr name`), and the target's macro asks the assembler whether the
+name is in the bank that is being written (`(name >> 16) == (* >> 16)`).  The
+overlays are assembled at `$018000`, so their labels are bank 1's and the
+main program's are bank 0's, whichever bank an overlay is in at the end; a
+thunk's `jml` has the real bank from the overlay's number.  A call out of a
+bank is `phk`, `pea` of the place to come back to, `pea` of `$7fff`, `jml`:
+the callee's `rts` goes to the `rtl` that is the first byte of every bank
+(`overlay_head`, and the first byte of the main program), and that returns
+across banks.  No register and no flag is touched.  That covers the
+library's assembly and what is written in line with the generated code; what
+it does not cover is data: the data bank stays 0, so `overlay_data_homes`
+leaves everything in the main program on such a target, and assembly in an
+overlay that reads a table of its own gets the assembler's long address for
+bank 1, which is wrong in any other bank (`,y` and `(zp),y` forms are
+refused by the assembler, `,x` forms are not).  A call through a pointer in
+an overlay is `jsr prog8_far_through`, a `jmp (P8ZP_SCRATCH_W1)` in the main
+bank (the name's prefix is what tells the peephole that the scratch pointer
+is read).  The image has the main program first (`image_main = first`), and
+the assembler needs `--long-address` to write a file with a bank beyond the
+first.
 
 A target file with `fixed_blocks_apart = true` (the GameTank's) has a block
 at an address placed out of line: the generator notes the program counter
@@ -1695,10 +1878,11 @@ in one table:
 | lwasm | `--symbol-dump` | the names that the assembly defines with `equ` (the dump does not tell a constant from a place) |
 | z80asm, zcc | the map (`-m`) | what it calls `const` |
 | vasm | the symbols at the end of the listing (`-L`), with their sections | expressions (`E:`) |
+| nasm | its map of the symbols (`[map symbols]`, a line that the generator writes into the assembly when `-map` is given; the list goes to nasm's output) | what is in no section (the constants), and the names the assembly defines with `equ` |
 
 From there on it is the same work for all of them.  A name says what it is:
 `p8b_block.p8s_sub.p8v_variable` in scopes for 64tass and vasm,
-`_block__sub__variable` for the other two.  A label inside a routine is no
+`_block__sub__variable` for lwasm, z80asm and nasm.  A label inside a routine is no
 entry of its own (`p8l_`, `p8_label_gen_`, a third scope in a library block
 that is written in assembly, `p8<block>_...` after a routine of that block
 on the Z80 and the 6809).  What is left is put in the order of its
@@ -1738,7 +1922,8 @@ var 0ab5 100 main table
 - `region NAME START END`: `image` is the program's bytes, `vars` the
   variables without a value; `uppervars` and `upper` are the variables and
   the code above $8000 on `coco3ram`.  `END` is the first address after it.
-- `relocatable` (the 68000): addresses are offsets in the section of the
+- `relocatable` (the 68000, and an 8086 `.EXE`, whose code and data are a
+  segment each): addresses are offsets in the section of the
   entry's kind, and the regions are `image`, `data` and `vars`.
 - `limit` and `free`: the first address the program may not reach, and the
   bytes left before it.
@@ -1746,15 +1931,48 @@ var 0ab5 100 main table
   is a subroutine (an inner one as `outer.inner`), a variable
   (`sub.variable`), or `-` for what is the block's own.  `data` is a variable
   with a value where the assembler's names show it (`p8v_`, the 68000's data
-  section); elsewhere it is counted with the code.
+  section) or where the generator marks where the values begin (the 8086);
+  elsewhere it is counted with the code.
 
-`make mapcheck` builds test programs for all four CPUs (with the variables
+`make mapcheck` builds test programs for all five CPUs (with the variables
 in high memory, a program in two parts on `coco3ram`, one linked with
 z88dk) and has `p8size --check` say of each map that its entries fill each
 region to the byte with nothing of the wrong kind in it.
 
 Not there: a program with overlays (its parts are assembled apart, at the
 same addresses), and the targets that `prog8c-llvm` or clang build.
+
+## The formatter
+
+`tools/p8fmt.py` (`p8fmt`) is a tool beside the compiler, not part of it: a
+Python script with no dependencies, like `p8size`.  It works on tokens, not
+on a parse tree, because what it changes is layout and what it must keep
+(comments, empty lines, the text of assembly) is exactly what a parse tree
+does not have.
+
+Its tokenizer follows upstream's grammar where layout depends on it: `%` is
+a directive, a binary number or the remainder; `^^` stands before a type and
+behind a pointer; `-`, `+` and `&` are prefix or binary by the token before
+them; `{{ ... }}` is one token.  A file becomes a list of lines, each with
+its tokens, its comment and the column it began in.  Three things cannot be
+known from tokens alone, and there the original's indentation decides: a
+line written deeper after an `if`, `else` or loop without braces is its
+statement; a line that begins with `-` or `+` and is written deeper is the
+rest of an expression (not a negative choice of `when`); and where a word
+such as `call` or `step` may be a name, the space before `(` stays as it
+was.
+
+Indentation comes from a stack of open braces (each with the level of the
+statement that opened it), the count of open brackets and whether the line
+before ended in an operator or a comma.
+
+The safety is in two layers.  The script itself compares the tokens and
+comments of its result with the original's (line ends count, except before a
+`{` and between `}` and `else`, where the grammar allows both and the
+formatter joins) and formats the result a second time; a difference means
+nothing is written.  That check shares the tokenizer, so `make fmtcheck`
+adds one that does not: every source here is formatted in memory and `p8c
+-parse -ast -nopos` must print the same tree for it as for the original.
 
 ## How it is tested
 
@@ -1779,6 +1997,20 @@ comparison:
 
 Size and speed are measured on whole programs against the reference
 compiler's output, not on fragments.
+
+### Speed against other compilers
+
+`make cbench` (`tests/cbench.py`) measures the 6502 code on the six
+benchmarks of C-Bench-64 that upstream has in Prog8, for the C64: p8c's
+program, the reference compiler's and, where it is installed, the C original
+compiled by Oscar64.  Every one of them sets the second CIA's clock to zero
+before the benchmark and reads it after, so VICE's monitor is told to note
+the cycle of a write to and of a read from the clock's tenths (`$dd08`): the
+time is the cycles between the last write and the first read, the same
+measure for every compiler and exact where the clock itself has tenths of a
+second.  The screen is dumped at the next write, which every program does
+when it is done, and must say `[OK]`.  The Prog8 sources are upstream's with
+a main block that brackets what the C program's `main.c` brackets.
 
 ## Building itself
 

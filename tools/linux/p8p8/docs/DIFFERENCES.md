@@ -53,7 +53,7 @@ compiler with LLVM targets added.
 | `@requirezp` on an array or string with initial values | placed in the zero page | an error: the 6502 code generator does not copy values into the zero page at the start (without values, and for every other kind of variable, the tags work as upstream's) |
 | 65816 | no | `-cpu 65816`: the 65C02's code, with runs of word arithmetic in the 16-bit accumulator |
 | 45GS02 | no | no (planned) |
-| 68000 (Amiga and others) | yes | a first code generator of p8p8's own, for qemu68k and the two Amigas, new and with little optimization |
+| 68000 (Amiga and others) | yes | a first code generator of p8p8's own, for qemu68k and the two Amigas, new and with little optimization; and two targets that upstream does not have, `atarist` (the Atari ST: GEMDOS programs, text on the VT-52 console) and `macplus` (the Macintosh Plus: an application with its text in a window) |
 | the virtual machine | yes, with the machine itself | p8p8 writes the IR for it and has no virtual machine: upstream's runs it |
 | the host, through LLVM | in the fork's LLVM branch | yes; it is how p8p8 compiles itself |
 
@@ -192,6 +192,7 @@ Options are upstream's where both have them, with one dash or two.
 - `-O`, `-clang` and `-Xlink` apply to the programs clang builds for
   llvm64 and llvm32; llvm16 keeps its own level.
 - **p8p8's own:** `-asm`, `-codegen own|upstream`, `-encoding`, `-lib`, `-libpath`,
+  `-target list` (the targets that the library has),
   `-verbose`, `-ir`, `-llvm`, `-build`, `-run`, `-report` and
   `-reportnosource` (everything about one run in a directory, to attach to
   a report of a problem), and options that print the compiler's internal
@@ -205,8 +206,8 @@ Options are upstream's where both have them, with one dash or two.
   `prog8c-llvm`'s back end, for the 6502 and the 68000 machines.
 - `-cpu 6502|65c02|65816` is p8p8's: the CPU to write 6502 code for, in
   place of the one the target's file names.
-- `-floats auto|hard|soft` is p8p8's: on an 8086 machine, which float
-  arithmetic the program has (see the README's options).
+- `-floats auto|hard|soft` is p8p8's: on an 8086 or a 68000 machine, which
+  float arithmetic the program has (see the README's options).
 - `-map` is p8p8's: after the build, the program's map (`name.p8map`),
   which `p8size` reports from.  Nothing changes without it.
 - `-Xcompile` is there for llvm32 only.
@@ -265,7 +266,7 @@ same (the tests read the screen afterwards).
 ## Far memory
 
 On a machine with memory beyond 64 KB and a CPU that reaches it (the MEGA65;
-the C64 with a SuperCPU and `-cpu 65816`), a long constant is an address:
+the C64 with a SuperCPU and `-cpu 65816`; the SNES), a long constant is an address:
 `&ubyte ATTIC = $8000000`, `ATTIC[i]`, `@($40000)`, `peek($40000)`,
 `pokew($40000, w)`.  Upstream has no such targets and refuses an address of
 more than 16 bits; so does p8p8 everywhere else.  A long variable or
@@ -299,6 +300,20 @@ overlap; one block stays inside a 64 KB bank.
   cartridge (`image_size`, `image_ext`).  The GameTank's does: `p8c` writes
   a 2 MB `name.gtr` with the program at its end, where `prog8c` writes the
   16 KB `name.bin`.  `-noimage` gives that file.
+- The signed remainder (`%` of `byte` and `word` values) on the 6502
+  family, where upstream says "remainder can only be used on unsigned
+  integer operands on 6502 target for now".  It is what the other CPUs
+  give: the sign is the first operand's (`-17 % 5` is -2).
+- `sys.entropy()`: a `uword` to seed the random generator with, on every
+  target but the two Amigas (the library's README says what it is made of
+  on each machine, and where it is the same at every start).
+- On the Amiga 500, the Atari ST and the Macintosh Plus floats are p8p8's own routines, with no
+  FPU: upstream builds a program with floats for the Amiga 500 as one for a
+  68020 with an FPU, which a 500 cannot run (`-floats hard` builds that).
+  The functions of `floats` are right to six or seven digits, every step
+  being rounded to a single, and a float among several results, or one
+  that an `asmsub` takes in `FP0`, is in a cell of memory (`p8f_fp`), not in
+  a register.
 - On the Color Computers a float is the ROM BASIC's (five bytes, about nine
   digits) and prints as BASIC prints it; `floats.round` takes a half up.
   `sim6809` has no floats.
@@ -316,6 +331,9 @@ overlap; one block stays inside a 64 KB bank.
   an option (`vars_golden`; the GameTank's does), where `prog8c` wants
   `-varsgolden`.  With that key no variable with an initial value is in the
   program either, as in every program of `prog8c`'s.
+- A target file can say that all its programs are ROM (`romable = true`;
+  the NES's and the GameTank's do), where `prog8c` wants `%option romable`
+  in each program.
 - A target file can have blocks at an address placed out of line
   (`fixed_blocks_apart`; the GameTank's does), where `prog8c` has the rest
   of the program follow such a block.
@@ -323,6 +341,8 @@ overlap; one block stays inside a 64 KB bank.
   CPU (the address and bytes of each block, subroutine and variable), and a
   tool that says from it where the program's size goes, per block,
   subroutine, variable or source file, and what changed between two builds.
+- `p8fmt`: a formatter that rewrites Prog8 source in one fixed style
+  (indentation, braces, spaces), described in the README.
 - It is written in Prog8 and compiles itself; it is built from its own
   earlier output with clang alone, on macOS, Linux and Windows.
 - It starts at once: there is no Java virtual machine to start.

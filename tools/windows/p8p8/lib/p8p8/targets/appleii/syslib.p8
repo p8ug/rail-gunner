@@ -245,6 +245,20 @@ sys {
         }}
     }
 
+    uword entropy_state
+
+    sub entropy() -> uword {
+        ; -- 16 bits to seed a random generator with (math.rndseed).  Every call gives
+        ;    another number.  From: the count that the monitor keeps while it waits for a key (so: after a key was read).
+        ;    (Not in upstream's library: p8p8's own.)
+        entropy_state ^= mkword(@($4f), @($4e))
+        entropy_state += $9e37
+        entropy_state ^= entropy_state << 7
+        entropy_state ^= entropy_state >> 9
+        entropy_state ^= entropy_state << 8
+        return entropy_state
+    }
+
     sub wait(uword jiffies) {
         ; --- wait approximately the given number of jiffies (1/60th seconds): the monitor's
         ;     delay loop, timed for the 1 MHz machine (an accelerator makes it shorter)
@@ -558,6 +572,34 @@ p8_sys_startup {
 -           sta  cx16.r0,y
             dey
             bpl  -
+            .if p8_prodos == 0
+            ; DOS 3.3 keeps the stack pointer of its caller while it works, and every
+            ; character that is printed goes through DOS and sets it anew.  A program
+            ; that BRUN started returns into DOS, which then takes the stack pointer
+            ; from there: it must be what it was when the program began.
+            ; (DOS is there when $3d0 jumps to its warm start, at $xdbf; the stack
+            ;  pointer is kept $c9a after that)
+            lda  #0
+            sta  cleanup_at_exit._dos_at+1      ; (no DOS)
+            lda  $03d0
+            cmp  #$4c
+            bne  +
+            lda  $03d1
+            cmp  #$bf
+            bne  +
+            lda  $03d2
+            cmp  #$c0
+            bcs  +
+            adc  #$0d                           ; ($xdbf + $0c9a = $xa59)
+            sta  cleanup_at_exit._dos_at+1
+            sta  P8ZP_SCRATCH_W1+1
+            lda  #$59
+            sta  P8ZP_SCRATCH_W1
+            ldy  #0
+            lda  (P8ZP_SCRATCH_W1),y
+            sta  cleanup_at_exit._dos_pointer
++
+            .endif
             clc
             clv
             rts
@@ -572,7 +614,25 @@ p8_sys_startup {
 
     asmsub  cleanup_at_exit() {
         ; executed when the main subroutine does rts
+        ; (the prodos target's program is a system program, which nothing called: it
+        ;  ends with ProDOS's QUIT.  The target files have the assembler define p8_prodos.)
         %asm {{
+            .if p8_prodos != 0
+            jsr  $bf00
+            .byte  $65
+            .word  _quit
+_quit       .byte  4, 0, 0, 0, 0, 0, 0
+            .else
+            lda  _dos_at+1
+            beq  +
+            sta  P8ZP_SCRATCH_W1+1
+            lda  #$59
+            sta  P8ZP_SCRATCH_W1
+            ldy  #0
+            lda  _dos_pointer
+            sta  (P8ZP_SCRATCH_W1),y
++
+            .endif
             lda  _exitcarry
             lsr  a
             lda  _exitcode
@@ -586,6 +646,11 @@ _exitcode   .byte ?
 _exitcodeX  .byte ?
 _exitcodeY  .byte ?
             .send BSS
+            ; (set before the program clears its variables)
+            .section BSS_NOCLEAR
+_dos_at     .word ?
+_dos_pointer .byte ?
+            .send BSS_NOCLEAR
 
             ; !notreached!
         }}
