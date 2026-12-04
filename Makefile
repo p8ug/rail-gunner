@@ -68,6 +68,12 @@
 #     target, vasmm68k_mot and vlink.  tools/genesis/genesis.py runs it in
 #     MAME, tools/genesis/profile.py says where its time goes.
 #
+# mega65:
+#     build/mega65/rail_gunner.prg: a version for the MEGA65, which is being
+#     made: the X16's 40 by 30 cells.  It needs a p8c whose mega65_tiles has
+#     seen() (newer than p8p8 0.9.1).  xmega65 -prg build/mega65/rail_gunner.prg
+#     runs it.
+#
 # test-nes:
 #     builds the NES version and nth, and runs tests/nes_test.py: the pages,
 #     a game in every mode and its speed, pause, the saved scores, the
@@ -113,6 +119,7 @@ PCCARGSGTC=-meminfo -srcdirs src:src/gametank:src/6502 -asmlist -target gametank
 PCCARGSNES=-meminfo -srcdirs src:src/nes:src/6502 -asmlist -target nesmmc1
 PCCARGSGEN=-srcdirs src:src/genesis:src/68000 -asmlist -target genesis
 PCCARGSSNES=-meminfo -srcdirs src:src/snes:src/nes:src/6502 -asmlist -target snes
+PCCARGSM65=-srcdirs src:src/mega65:src/6502 -asmlist -target mega65
 
 CX16PRG	= build/cx16/rail_gunner.prg
 GTROM	= build/gametank/rail_gunner.gtr
@@ -120,6 +127,7 @@ GTDEBUG	= build/gametank-debug/rail_gunner.gtr
 NESROM	= build/nes/rail_gunner.nes
 SNESROM	= build/snes/rail_gunner.sfc
 GENROM	= build/genesis/rail_gunner.gen
+M65PRG	= build/mega65/rail_gunner.prg
 PROGS	= $(CX16PRG) $(GTROM)
 SRCS	= src/rail_gunner.p8
 COMMON	= $(SRCS) src/game.p8 src/scores.p8 src/controls.p8 src/life_field.p8 src/6502/game_hot.p8
@@ -129,11 +137,11 @@ GTSRCS	= $(COMMON) $(wildcard src/gametank/*.*)
 GTH	= build/gth
 CXX	?= c++
 
-.PHONY:	all check test clean run cx16 assets debug nes snes genesis test-nes test-snes test-genesis
+.PHONY:	all check test clean run cx16 assets debug nes snes genesis mega65 test-nes test-snes test-genesis
 
 all: $(PROGS)
 
-build/cx16 build/gametank build/gametank-debug build/nes build/snes build/genesis:
+build/cx16 build/gametank build/gametank-debug build/nes build/snes build/genesis build/mega65:
 	$(MD) $@
 
 $(CX16PRG): $(CX16SRCS) | build/cx16
@@ -172,6 +180,15 @@ genesis:	$(GENROM)
 # that are assembly on a 6502, in Prog8).  It needs vasmm68k_mot and vlink.
 $(GENROM): $(SRCS) src/game.p8 src/scores.p8 src/controls.p8 src/life_field.p8 $(wildcard src/genesis/*) $(wildcard src/68000/*) | build/genesis
 	$(PCC) $(PCCARGSGEN) -out build/genesis $(SRCS)
+
+mega65:	$(M65PRG)
+
+# The MEGA65 version: its own directory, then src/6502 (the 45GS02 runs the
+# 6502 code of the game's routines that are assembly).  It needs
+# mega65_tiles.seen() for the 30 rows (tools/check_library.py).
+$(M65PRG): $(COMMON) $(wildcard src/mega65/*) | build/mega65
+	@python3 tools/check_library.py mega65 $(PCC)
+	$(PCC) $(PCCARGSM65) -out build/mega65 $(SRCS)
 
 # nth: a NES without a window, for tools/nes
 build/nth: tools/nes/nth.cpp tools/gametank/mos6502/mos6502.cpp | build/nes
