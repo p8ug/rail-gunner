@@ -2,8 +2,11 @@
 ; drive 8 (the disk image that is mounted), through the KERNAL.
 ;
 ; diskio.save() writes a file with a load address in front, which read()
-; passes over.  The KERNAL's disk routines may switch the MEGA65's own
-; registers of the picture chip off: mega65.unlock() after each.
+; passes over.  After every use of the drive its status is read (its
+; command channel): a drive with an error, such as the file that is not
+; there yet, blinks its light until then.  The KERNAL's disk routines may
+; switch the MEGA65's own registers of the picture chip off:
+; mega65.unlock() after each.
 %import diskio
 
 storage {
@@ -20,6 +23,7 @@ storage {
             }
             diskio.f_close()
         }
+        void diskio.status_code()
         mega65.unlock()
         return count
     }
@@ -27,7 +31,9 @@ storage {
     ; Put size bytes in a slot, in place of what is there.
     sub write(ubyte slot, uword buffer, uword size) -> bool {
         diskio.delete(names[slot])
+        void diskio.status_code()
         bool done = diskio.save(names[slot], buffer, size)
+        void diskio.status_code()
         mega65.unlock()
         return done
     }
