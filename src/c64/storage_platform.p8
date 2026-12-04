@@ -2,7 +2,9 @@
 ; in drive 8, through the KERNAL.
 ;
 ; diskio.save() writes a file with a load address in front, which read()
-; passes over.
+; passes over.  After every use of the drive its status is read (its
+; command channel): a drive with an error, such as the file that is not
+; there yet, blinks its light until then.
 %import diskio
 
 storage {
@@ -19,12 +21,16 @@ storage {
             }
             diskio.f_close()
         }
+        void diskio.status_code()
         return count
     }
 
     ; Put size bytes in a slot, in place of what is there.
     sub write(ubyte slot, uword buffer, uword size) -> bool {
         diskio.delete(names[slot])
-        return diskio.save(names[slot], buffer, size)
+        void diskio.status_code()
+        bool done = diskio.save(names[slot], buffer, size)
+        void diskio.status_code()
+        return done
     }
 }
