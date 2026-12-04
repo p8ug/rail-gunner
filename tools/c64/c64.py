@@ -13,6 +13,7 @@ Any command takes:
     --disk FILE.d64 a disk in drive 8, for the high scores
     --sid 6581|8580 the older or the newer SID (VICE's default otherwise)
     --prg FILE      another build, with its .vice-mon-list beside it
+    --c128          a C128 in C64 mode (x128 -go64), whose border runs at 2 MHz
 run plays the title page and, after 12 idle seconds, the demo, with its song.
 
 VICE runs in warp mode, with its window, and is driven through its binary
@@ -67,11 +68,11 @@ def symbols(prg=PRG):
 
 
 class Vice:
-    def __init__(self, ntsc=False, port=PORT, wav=None, disk=None, prg=PRG, sid=None):
+    def __init__(self, ntsc=False, port=PORT, wav=None, disk=None, prg=PRG, sid=None, c128=False):
         self.symbols = symbols(prg)
         self.wav = wav
         self.request = 0
-        args = ["x64sc", "-default", "-warp", "-sounddev", "dummy", "-binarymonitor",
+        args = ["x128" if c128 else "x64sc", "-default", "-warp", "-sounddev", "dummy", "-binarymonitor",
                 "-binarymonitoraddress", "ip4://127.0.0.1:%d" % port,
                 "-remotemonitor", "-remotemonitoraddress", "ip4://127.0.0.1:%d" % TEXT_PORT,
                 "-autostartprgmode", "1", "+autostart-delay-random"]
@@ -82,6 +83,8 @@ class Vice:
             # (in real time: in warp mode VICE makes no sound)
             args = [a for a in args if a != "-warp"]
             args += ["-sound", "-sounddev", "wav", "-soundarg", str(wav)]
+        if c128:
+            args += ["-go64", "-hidevdcwindow"]     # a C128 in C64 mode
         if disk:
             args += ["-8", str(disk)]
         if sid:
@@ -260,9 +263,12 @@ def play(vice, seconds, step=3.0):
     elapsed = 0.0
     while elapsed < seconds:
         vice.hold(STEERING[n % len(STEERING)])
-        vice.run(step)
-        if vice.peek("game.ships") != 0:
-            vice.poke("game.ships", 3)  # the game goes on: its end pages are not play
+        for _ in range(int(step / 0.5)):
+            vice.run(0.5)
+            # the game goes on: its end pages are not play
+            if vice.peek("game.ships") == 0:
+                raise SystemExit("the game ended: what follows would not be play")
+            vice.poke("game.ships", 3)
         elapsed += step
         n += 1
     vice.hold()
@@ -283,9 +289,10 @@ def main():
     parser.add_argument("--disk", help="a disk image in drive 8 (for the high scores)")
     parser.add_argument("--prg", default=str(PRG), help="another build of the program")
     parser.add_argument("--sid", choices=["6581", "8580"], help="the SID chip (VICE's default otherwise)")
+    parser.add_argument("--c128", action="store_true", help="a C128 in C64 mode (x128 -go64)")
     args = parser.parse_args()
     vice = Vice(not args.pal, wav=args.wav and Path(args.wav).resolve(), disk=args.disk and Path(args.disk).resolve(),
-                prg=Path(args.prg).resolve(), sid=args.sid)
+                prg=Path(args.prg).resolve(), sid=args.sid, c128=args.c128)
     vice.ntsc = not args.pal
     try:
         if args.what == "run":
@@ -296,9 +303,11 @@ def main():
                 print(name, vice.peek(name, 2))
         elif args.what == "profile":
             # the game at its wave, a while of play, then the profiler for --seconds of play
+            # (the labels first: x128 goes on running while the text monitor
+            # loads them, for a long while)
+            vice.text('ll "%s"' % Path(args.prg).with_suffix(".vice-mon-list"), 3)
             start_game(vice, args.wave, args.mode)
             play(vice, 3)
-            vice.text('ll "%s"' % PRG.with_suffix(".vice-mon-list"), 3)
             vice.text("prof on")
             vice.text("x")
             ticks, frames = play(vice, args.seconds)

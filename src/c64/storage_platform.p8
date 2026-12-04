@@ -4,7 +4,9 @@
 ; diskio.save() writes a file with a load address in front, which read()
 ; passes over.  After every use of the drive its status is read (its
 ; command channel): a drive with an error, such as the file that is not
-; there yet, blinks its light until then.
+; there yet, blinks its light until then.  On a C128 the processor is held
+; at 1 MHz meanwhile (video.slow()): the KERNAL's routines for the serial
+; bus count cycles.
 %import diskio
 
 storage {
@@ -15,6 +17,7 @@ storage {
     ; Returns how many bytes that was: 0 when there is nothing.
     sub read(ubyte slot, uword buffer, uword size) -> uword {
         uword count = 0
+        video.slow()
         if diskio.f_open(names[slot]) {
             if diskio.f_read(&loadAddress, 2) == 2 {
                 count = diskio.f_read(buffer, size)
@@ -22,15 +25,18 @@ storage {
             diskio.f_close()
         }
         void diskio.status_code()
+        video.fast()
         return count
     }
 
     ; Put size bytes in a slot, in place of what is there.
     sub write(ubyte slot, uword buffer, uword size) -> bool {
+        video.slow()
         diskio.delete(names[slot])
         void diskio.status_code()
         bool done = diskio.save(names[slot], buffer, size)
         void diskio.status_code()
+        video.fast()
         return done
     }
 }

@@ -242,14 +242,41 @@ video {
         lastFrame = frame
     }
 
-    ; A raster interrupt at line 250, below the picture, counts the frames.
+    ; A raster interrupt at line 251, below the picture, counts the frames.
     ; (Not sys.set_rasterirq: it jumps through a vector in BSS, and
     ; jmp ($xxff) on the 6502 takes the high byte from the wrong page when
     ; the vector lands at the end of one.)  The KERNAL's own interrupt, the
     ; CIA's timer, is turned off: nothing uses its keyboard or its clock.
+    ;
+    ; On a C128 (in C64 mode) the processor runs at 2 MHz while the VIC
+    ; draws the border: from line FAST_LINE, after the picture's last line,
+    ; to SLOW_LINE, a few lines before its first (the first line that the
+    ; VIC fetches characters for, 51).  At 2 MHz the VIC cannot fetch, so
+    ; the picture itself needs 1 MHz; the border does not.  SID, CIA and VIC
+    ; accesses are slowed to 1 MHz by the C128 itself.  slow() holds it at
+    ; 1 MHz (the KERNAL's disk routines count cycles), fast() lets it go.
+    const ubyte FAST_LINE = 251
+    const ubyte SLOW_LINE = 46
+    bool c128                           ; a C128 in C64 mode: the border at 2 MHz
+    ubyte borderSpeed                   ; what $d030 gets in the border: 1 (2 MHz) or 0
+    bool atTop                          ; the next interrupt is SLOW_LINE's
+
     asmsub countFrames() clobbers(A) {
         %asm {{
-            sei
+            lda  #0
+            sta  p8v_c128
+            sta  p8v_borderSpeed
+            sta  p8v_atTop
+            lda  #1
+            .byte $3a                   ; a NOP on the 6510 and the 8502 (dec a on a 65C02 card)
+            beq  +
+            lda  $d030                  ; $ff on a C64; $fc on a C128 at 1 MHz
+            cmp  #$ff
+            beq  +
+            lda  #1
+            sta  p8v_c128
+            sta  p8v_borderSpeed
+        +   sei
             lda  #<_frameIrq
             sta  $0314
             lda  #>_frameIrq
@@ -257,7 +284,7 @@ video {
             lda  #%01111111
             sta  c64.CIA1ICR        ; no interrupts from CIA 1
             lda  c64.CIA1ICR        ; (the one that may be waiting)
-            lda  #250
+            lda  #p8c_FAST_LINE
             sta  c64.RASTER
             lda  c64.SCROLY
             and  #%01111111         ; the line's bit 8
@@ -272,12 +299,45 @@ video {
         _frameIrq
             lda  #1
             sta  c64.VICIRQ
-            inc  p8b_video.p8v_frame
+            lda  p8b_video.p8v_atTop
+            bne  _top
+            lda  p8b_video.p8v_borderSpeed
+            beq  +
+            sta  $d030                  ; the border: 2 MHz
+        +   inc  p8b_video.p8v_frame
             inc  p8b_video.p8v_frames
             bne  +
             inc  p8b_video.p8v_frames+1
-        +   jmp  $ea81
+        +   lda  #p8c_SLOW_LINE
+            sta  c64.RASTER
+            lda  #1
+            sta  p8b_video.p8v_atTop
+            jmp  $ea81
+        _top
+            lda  p8b_video.p8v_c128
+            beq  +
+            lda  #0
+            sta  $d030                  ; the picture: 1 MHz
+        +   lda  #p8c_FAST_LINE
+            sta  c64.RASTER
+            lda  #0
+            sta  p8b_video.p8v_atTop
+            jmp  $ea81
         }}
+    }
+
+    ; 1 MHz until fast(): for the KERNAL's disk routines, which count cycles.
+    sub slow() {
+        borderSpeed = 0
+        if c128 {
+            @($d030) = 0
+        }
+    }
+
+    sub fast() {
+        if c128 {
+            borderSpeed = 1
+        }
     }
 
     ; The ROM's capital letters and signs (its first 128 characters) as the
