@@ -74,6 +74,11 @@
 #     mega65_tiles.seen() and mega65_audio.release() (newer than p8p8 0.9.1).
 #     xmega65 -prg build/mega65/railgunner.prg runs it.
 #
+# c64:
+#     build/c64/rail_gunner.prg: a test version for the Commodore 64, to see
+#     how fast the game is there: the arena's 25 rows, no HUD, no sound.
+#     x64sc build/c64/rail_gunner.prg runs it.
+#
 # test-nes:
 #     builds the NES version and nth, and runs tests/nes_test.py: the pages,
 #     a game in every mode and its speed, pause, the saved scores, the
@@ -120,6 +125,7 @@ PCCARGSNES=-meminfo -srcdirs src:src/nes:src/6502 -asmlist -target nesmmc1
 PCCARGSGEN=-srcdirs src:src/genesis:src/68000 -asmlist -target genesis
 PCCARGSSNES=-meminfo -srcdirs src:src/snes:src/nes:src/6502 -asmlist -target snes
 PCCARGSM65=-srcdirs src:src/mega65:src/6502 -asmlist -target mega65
+PCCARGSC64=-srcdirs src:src/c64:src/6502 -asmlist -target c64
 
 CX16PRG	= build/cx16/rail_gunner.prg
 GTROM	= build/gametank/rail_gunner.gtr
@@ -128,6 +134,7 @@ NESROM	= build/nes/rail_gunner.nes
 SNESROM	= build/snes/rail_gunner.sfc
 GENROM	= build/genesis/rail_gunner.gen
 M65PRG	= build/mega65/railgunner.prg
+C64PRG	= build/c64/rail_gunner.prg
 PROGS	= $(CX16PRG) $(GTROM)
 SRCS	= src/rail_gunner.p8
 COMMON	= $(SRCS) src/game.p8 src/scores.p8 src/controls.p8 src/life_field.p8 src/6502/game_hot.p8
@@ -137,11 +144,11 @@ GTSRCS	= $(COMMON) $(wildcard src/gametank/*.*)
 GTH	= build/gth
 CXX	?= c++
 
-.PHONY:	all check test clean run cx16 assets debug nes snes genesis mega65 test-nes test-snes test-genesis
+.PHONY:	all check test clean run cx16 assets debug nes snes genesis mega65 c64 test-nes test-snes test-genesis
 
 all: $(PROGS)
 
-build/cx16 build/gametank build/gametank-debug build/nes build/snes build/genesis build/mega65:
+build/cx16 build/gametank build/gametank-debug build/nes build/snes build/genesis build/mega65 build/c64:
 	$(MD) $@
 
 $(CX16PRG): $(CX16SRCS) | build/cx16
@@ -191,6 +198,12 @@ mega65:	$(M65PRG)
 $(M65PRG): $(COMMON) $(wildcard src/mega65/*) | build/mega65
 	@python3 tools/check_library.py mega65 $(PCC)
 	$(PCC) $(PCCARGSM65) -o $(M65PRG) $(SRCS)
+
+c64:	$(C64PRG)
+
+# The C64 test version: its own directory, then src/6502.
+$(C64PRG): $(COMMON) $(wildcard src/c64/*) | build/c64
+	$(PCC) $(PCCARGSC64) -out build/c64 $(SRCS)
 
 # nth: a NES without a window, for tools/nes
 build/nth: tools/nes/nth.cpp tools/gametank/mos6502/mos6502.cpp | build/nes

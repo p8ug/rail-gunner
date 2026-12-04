@@ -1,0 +1,30 @@
+; Where the high scores are kept on the Commodore 64: two files on the disk
+; in drive 8, through the KERNAL.
+;
+; diskio.save() writes a file with a load address in front, which read()
+; passes over.
+%import diskio
+
+storage {
+    str[] names = ["railgunner.sco", "railgunner.bak"]
+    ubyte[2] loadAddress
+
+    ; Read what is in a slot (0 or 1), at most size bytes.
+    ; Returns how many bytes that was: 0 when there is nothing.
+    sub read(ubyte slot, uword buffer, uword size) -> uword {
+        uword count = 0
+        if diskio.f_open(names[slot]) {
+            if diskio.f_read(&loadAddress, 2) == 2 {
+                count = diskio.f_read(buffer, size)
+            }
+            diskio.f_close()
+        }
+        return count
+    }
+
+    ; Put size bytes in a slot, in place of what is there.
+    sub write(ubyte slot, uword buffer, uword size) -> bool {
+        diskio.delete(names[slot])
+        return diskio.save(names[slot], buffer, size)
+    }
+}
