@@ -302,9 +302,10 @@ video {
             lda  p8b_video.p8v_atTop
             bne  _top
             lda  p8b_video.p8v_borderSpeed
-            beq  +
+            beq  _frame
             sta  $d030                  ; the border: 2 MHz
-        +   inc  p8b_video.p8v_frame
+        _frame                          ; (a frame: tests/c64_test.py stops here)
+            inc  p8b_video.p8v_frame
             inc  p8b_video.p8v_frames
             bne  +
             inc  p8b_video.p8v_frames+1
@@ -426,17 +427,47 @@ video {
         if not dark {
             screenOff()
         }
-        sys.memset(SCREEN, 1000, BLANK)
-        sys.memset(COLOURS, 1000, 0)
-        sys.memset(shadow, 1000, BLANK)
-        sys.memset(shadow + $0400, 1000, 0)
-        sys.memset(shadow + $0800, 1000, 0)
+        blank()
         dirtyCount = 0
         dirtyAll = false
         buffering = false
         for i in 0 to 35 {
             droneCode[i] = 0
         }
+    }
+
+    ; The screen, its colours and the copy of both empty, and no cell in the
+    ; list: 1000 cells, four pages at a time.  (sys.memset took 8 frames for
+    ; the five, in which no key was read.)
+    asmsub blank() clobbers(A, X) {
+        %asm {{
+            ldx  #0
+        -   lda  #p8c_BLANK
+            sta  p8c_SCREEN,x
+            sta  p8c_SCREEN+$100,x
+            sta  p8c_SCREEN+$200,x
+            sta  p8c_SCREEN+$2e8,x
+            sta  prog8_slabs.memory_shadow,x
+            sta  prog8_slabs.memory_shadow+$100,x
+            sta  prog8_slabs.memory_shadow+$200,x
+            sta  prog8_slabs.memory_shadow+$2e8,x
+            lda  #0
+            sta  p8c_COLOURS,x
+            sta  p8c_COLOURS+$100,x
+            sta  p8c_COLOURS+$200,x
+            sta  p8c_COLOURS+$2e8,x
+            sta  prog8_slabs.memory_shadow+$400,x
+            sta  prog8_slabs.memory_shadow+$500,x
+            sta  prog8_slabs.memory_shadow+$600,x
+            sta  prog8_slabs.memory_shadow+$6e8,x
+            sta  prog8_slabs.memory_shadow+$800,x
+            sta  prog8_slabs.memory_shadow+$900,x
+            sta  prog8_slabs.memory_shadow+$a00,x
+            sta  prog8_slabs.memory_shadow+$ae8,x
+            inx
+            bne  -
+            rts
+        }}
     }
 
     sub clear() {
@@ -876,17 +907,122 @@ video {
         }
     }
 
+    ; Text in a row, from a column on.  (Assembly: a page has hundreds of
+    ; characters, and the game reads no keys while it is drawn.)
     sub caption(ubyte x, ubyte y, ubyte shade, str message) {
         if y < TOP or y >= TOP + ROWS {
             return
         }
-        ubyte i = 0
-        shade = shadeOf[shade & 15]
-        while message[i] != 0 {
-            put(x + i, y, screencode(message[i]), shade)
-            i++
-        }
+        newColour = shadeOf[shade & 15]
+        %asm {{
+            lda  p8v_message
+            sta  P8ZP_SCRATCH_W2
+            lda  p8v_message+1
+            sta  P8ZP_SCRATCH_W2+1
+            lda  p8b_video.p8v_buffering
+            bne  _listed
+            ; outside a tick (a page): the line straight to the copy and the
+            ; screen, its characters, then its colour
+            ldy  p8v_y
+            lda  p8b_video.p8v_rowLo,y
+            clc
+            adc  p8v_x
+            sta  p8b_video.p8v_cellAt
+            sta  p8b_video.p8v_screenAt
+            lda  p8b_video.p8v_rowHi,y
+            adc  #0
+            sta  p8b_video.p8v_cellAt+1
+            clc
+            adc  p8b_video.p8v_toScreen
+            sta  p8b_video.p8v_screenAt+1
+            ldy  #0
+        _char
+            lda  (P8ZP_SCRATCH_W2),y
+            beq  _colours
+            jsr  _screencode
+            sta  (p8b_video.p8v_cellAt),y
+            sta  (p8b_video.p8v_screenAt),y
+            iny
+            bne  _char
+        _colours
+            cpy  #0
+            beq  _done
+            lda  p8b_video.p8v_cellAt+1
+            clc
+            adc  #4                     ; the copy's colours
+            sta  p8b_video.p8v_cellAt+1
+            lda  p8b_video.p8v_screenAt+1
+            adc  #>(p8c_COLOURS-p8c_SCREEN)
+            sta  p8b_video.p8v_screenAt+1
+            lda  p8b_video.p8v_newColour
+        -   dey
+            sta  (p8b_video.p8v_cellAt),y
+            sta  (p8b_video.p8v_screenAt),y
+            cpy  #0
+            bne  -
+            rts
+
+            ; in a tick (the HUD): through store(), which notes the cells
+        _listed
+            lda  #0
+            sta  p8b_video.p8v_textAt
+        _next
+            ldy  p8b_video.p8v_textAt
+            lda  (P8ZP_SCRATCH_W2),y
+            beq  _done
+            jsr  _screencode
+            sta  p8b_video.p8v_newChar
+            ldy  p8v_y                  ; the row (store() moves cellAt on)
+            lda  p8b_video.p8v_rowHi,y
+            sta  p8b_video.p8v_cellAt+1
+            lda  p8b_video.p8v_rowLo,y
+            sta  p8b_video.p8v_cellAt
+            lda  p8v_x
+            clc
+            adc  p8b_video.p8v_textAt
+            tay
+            jsr  p8b_video.p8s_store
+            inc  p8b_video.p8v_textAt
+            bne  _next
+        _done
+            rts
+
+            ; the screen code of the PETSCII character in A (screencode())
+        _screencode
+            cmp  #$c1
+            bcc  _belowC1
+            cmp  #$db
+            bcs  _high
+            sec
+            sbc  #$c0                   ; $c1-$da: letters
+            rts
+        _high
+            and  #$7f                   ; $c0, $db-$ff
+            rts
+        _belowC1
+            cmp  #$c0
+            beq  _high
+            cmp  #$7b
+            bcs  _minus20               ; $7b-$bf
+            cmp  #$61
+            bcs  _small                 ; $61-$7a: letters
+            cmp  #$60
+            bcs  _minus20               ; $60
+            cmp  #$40
+            bcc  +                      ; below $40: as it is
+            sbc  #$40                   ; $40-$5f (the carry is set)
+        +   rts
+        _small
+            sbc  #$60                   ; (the carry is set)
+            rts
+        _minus20
+            sec
+            sbc  #$20
+            rts
+        }}
     }
+
+    ubyte textAt                    ; caption(): the character
 
     ubyte[10] number
     ubyte[10] shownScore            ; the digits that score() drew last
