@@ -70,9 +70,9 @@
 #
 # mega65:
 #     build/mega65/rail_gunner.prg: a version for the MEGA65, which is being
-#     made: the X16's 40 by 30 cells.  It needs a p8c whose mega65_tiles has
-#     seen() (newer than p8p8 0.9.1).  xmega65 -prg build/mega65/rail_gunner.prg
-#     runs it.
+#     made: the X16's 40 by 30 cells.  It needs a p8c whose library has
+#     mega65_tiles.seen() and mega65_audio.release() (newer than p8p8 0.9.1).
+#     xmega65 -prg build/mega65/rail_gunner.prg runs it.
 #
 # test-nes:
 #     builds the NES version and nth, and runs tests/nes_test.py: the pages,

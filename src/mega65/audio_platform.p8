@@ -16,6 +16,11 @@
 ; falls with a sawtooth under it and a burst of noise, on its own voices, so
 ; that nothing cuts it off and it cuts nothing off.
 ;
+; Every voice fades out in 48 ms when it stops (mega65_audio.release, rate 2)
+; instead of the 6 ms of rate 0: so many voices cut off at once clicked, and
+; the clicks were heard as a hiss.  Recorded in Xemu, the sound above 8 kHz
+; was about 40% less.
+;
 ; tick() is called once in a tick of the game: it does the work of as many
 ; frames as have passed, so that the song keeps its time when a tick is
 ; longer than a frame.  mega65_audio writes a voice only when its pitch or
@@ -60,6 +65,9 @@ audio {
         mega65_audio.wave(voiceOf[SHOT_TONE], mega65_audio.WAVE_PULSE)
         mega65_audio.pulse_width(voiceOf[SHOT_TONE], 1024)
         mega65_audio.wave(voiceOf[SHOT_BODY], mega65_audio.WAVE_SAW)
+        ubyte voice
+        for voice in RIFF to SHOT_NOISE
+            mega65_audio.release(voiceOf[voice], 2)
         lastFrame = mega65.FRAMECOUNT
         musicOff()
         silence()
