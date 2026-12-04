@@ -1,4 +1,4 @@
-; What the build needs for the Commodore 64 (-target c64): nothing yet.
+; What the build needs for the Commodore 64 (-target c64): nothing.
 ;
 ; The C64 version is built with the 6502's directory behind its own
 ; (-srcdirs src:src/c64:src/6502): the game's routines that are assembly are

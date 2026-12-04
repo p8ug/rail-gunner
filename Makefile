@@ -75,9 +75,11 @@
 #     xmega65 -prg build/mega65/railgunner.prg runs it.
 #
 # c64:
-#     build/c64/rail_gunner.prg: a test version for the Commodore 64, to see
-#     how fast the game is there: the arena's 25 rows, no HUD, no sound.
-#     x64sc build/c64/rail_gunner.prg runs it.
+#     build/c64/railgunner.prg: a version for the Commodore 64 (NTSC), which
+#     is being made: the arena's 25 rows in the text screen, the HUD in its
+#     top row, a picture every other tick, the song and the effects on the
+#     SID.  x64sc build/c64/railgunner.prg runs it; tools/c64/c64.py runs
+#     it in VICE and says how fast it is.
 #
 # test-nes:
 #     builds the NES version and nth, and runs tests/nes_test.py: the pages,
@@ -134,7 +136,7 @@ NESROM	= build/nes/rail_gunner.nes
 SNESROM	= build/snes/rail_gunner.sfc
 GENROM	= build/genesis/rail_gunner.gen
 M65PRG	= build/mega65/railgunner.prg
-C64PRG	= build/c64/rail_gunner.prg
+C64PRG	= build/c64/railgunner.prg
 PROGS	= $(CX16PRG) $(GTROM)
 SRCS	= src/rail_gunner.p8
 COMMON	= $(SRCS) src/game.p8 src/scores.p8 src/controls.p8 src/life_field.p8 src/6502/game_hot.p8
@@ -201,9 +203,11 @@ $(M65PRG): $(COMMON) $(wildcard src/mega65/*) | build/mega65
 
 c64:	$(C64PRG)
 
-# The C64 test version: its own directory, then src/6502.
+# The C64 version: its own directory, then src/6502.  The program is
+# railgunner.prg (-o): an underscore is a left arrow in the C64's
+# directory listing.
 $(C64PRG): $(COMMON) $(wildcard src/c64/*) | build/c64
-	$(PCC) $(PCCARGSC64) -out build/c64 $(SRCS)
+	$(PCC) $(PCCARGSC64) -o $(C64PRG) $(SRCS)
 
 # nth: a NES without a window, for tools/nes
 build/nth: tools/nes/nth.cpp tools/gametank/mos6502/mos6502.cpp | build/nes
