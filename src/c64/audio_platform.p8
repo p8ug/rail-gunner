@@ -48,6 +48,7 @@ audio {
     ubyte fraction, bar, step
     ubyte[4] voiceNote              ; riff, lead, bass, drums: the note
     ubyte[4] voiceFrame             ; frames since it began, or SILENT
+    uword[4] patternAt              ; the pattern of each voice in this bar
     ubyte effectLeft, effectRank
     bool effectNoise
     uword effectAt                  ; its next frame, in sounddata.frames
@@ -245,6 +246,7 @@ audio {
         bar = 0
         step = 0
         fraction = STEP - 16            ; the first step is in the next frame
+        barStart()
         playing = true
     }
 
@@ -364,12 +366,20 @@ audio {
         return volume - fade
     }
 
+    ; The patterns of a bar, once at its start.
+    sub barStart() {
+        ubyte voice
+        for voice in 0 to 3 {
+            ubyte pattern = sounddata.order[voice * sounddata.BARS + bar]      ; (208 of them)
+            patternAt[voice] = &sounddata.patterns + (pattern as uword) * 16
+        }
+    }
+
     ; A step of the song: what begins in each voice.
     sub songStep() {
         ubyte voice
         for voice in 0 to 3 {
-            ubyte pattern = sounddata.order[voice * sounddata.BARS + bar]      ; (208 of them)
-            ubyte code = @(&sounddata.patterns + (pattern as uword) * 16 + step)
+            ubyte code = @(patternAt[voice] + step)
             if code == 1 {
                 voiceFrame[voice] = SILENT          ; the note ends
             } else if code != 0 {
@@ -384,6 +394,7 @@ audio {
             if bar == sounddata.BARS {
                 bar = 0
             }
+            barStart()
         }
     }
 }

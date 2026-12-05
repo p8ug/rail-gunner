@@ -125,7 +125,6 @@ video {
     ubyte[36] droneShade
     ubyte[36] droneLo                   ; where its cell is in the screen
     ubyte[36] droneHi
-    ubyte drawnTile, drawnShade         ; drawDrones(): what a drone's cell should show
     ; a drone that is not a train: its tile and shade by its kind
     ubyte[4] kindTile = [TRAIN, PATROL, ARMORED, SHARD]
     ubyte[4] kindShade = [2, 8, 2, 15]
@@ -530,13 +529,15 @@ video {
     ; A frame for a tick: wait for one when every frame so far had its
     ; tick.  A tick that took longer than a frame is made up by the next
     ; ones (the first of a picture's two ticks is short, the second long),
-    ; but not more than three frames behind: beyond that they are let go.
+    ; but not more than three frames behind: beyond that they are let go,
+    ; and it stays three behind (not none, which would wait for the next
+    ; frame while the game is still behind).
     sub vsync() {
         while frame == lastFrame {
         }
         lastFrame++
         if frame - lastFrame > 3 {
-            lastFrame = frame
+            lastFrame = frame - 3
         }
         ticks++
     }
@@ -601,6 +602,35 @@ video {
             lda  (p8v_cellAt),y
             cmp  p8v_droneShade,x
             bne  _gone
+            lda  p8b_game.p8v_fieldMode
+            bne  _life
+            ; the classic mode: the grid's empty cell, as background() would
+            ; draw it, straight into the cell (which shows the drone)
+            lda  #p8c_GRID_COLOUR
+            sta  p8v_newColour
+            ldy  p8v_droneY,x
+            lda  p8v_droneX,x
+            beq  _column0
+            cmp  #p8c_COLUMNS-1
+            beq  _edge
+            lda  p8v_rowEmpty,y
+            bne  _write                 ; (never 0)
+        _edge
+            lda  p8v_rowEdge,y
+            bne  _write
+        _column0
+            lda  #p8c_BLANK
+        _write
+            sta  p8v_newChar
+            lda  p8v_droneLo,x
+            sta  p8v_cellAt
+            lda  p8v_droneHi,x
+            sta  p8v_cellAt+1
+            ldy  #0
+            lda  p8v_newChar
+            jsr  p8s_store.changed      ; (keeps X)
+            jmp  _gone
+        _life
             lda  p8v_droneX,x
             ldy  p8v_droneY,x
             jsr  p8b_hot.p8s_restoreCell    ; (keeps X and Y)
@@ -639,7 +669,7 @@ video {
             and  #8
             beq  +
             ldy  #p8c_TRAIN_FLAP
-        +   sty  p8v_drawnTile
+        +   sty  p8v_newChar
             ldy  #3
             lda  p8b_game.p8v_hasLeader,x
             beq  _volatile
@@ -648,14 +678,14 @@ video {
         _other
             tay
             lda  p8v_kindTile,y
-            sta  p8v_drawnTile
+            sta  p8v_newChar
             lda  p8v_kindShade,y
             tay
         _volatile
             lda  p8b_game.p8v_volatileDrone,x
             beq  +
             ldy  #8
-        +   sty  p8v_drawnShade
+        +   sty  p8v_newColour
             ; its cell, noted when it is drawn there first
             lda  p8v_droneCode,x
             bne  +
@@ -671,19 +701,15 @@ video {
             lda  p8v_rowHi,y
             adc  #0
             sta  p8v_droneHi,x
-        +   lda  p8v_drawnTile
+        +   lda  p8v_newChar
             sta  p8v_droneCode,x
-            lda  p8v_drawnShade
+            lda  p8v_newColour
             sta  p8v_droneShade,x
             ; (store() writes it only when the cell does not show it)
             lda  p8v_droneLo,x
             sta  p8v_cellAt
             lda  p8v_droneHi,x
             sta  p8v_cellAt+1
-            lda  p8v_drawnTile
-            sta  p8v_newChar
-            lda  p8v_drawnShade
-            sta  p8v_newColour
             ldy  #0
             jsr  p8s_store
         _next
@@ -771,6 +797,7 @@ video {
     ; X and Y are kept.
     asmsub store() clobbers(A) {
         %asm {{
+        changed = _character            ; (drawDrones: the character in A is new)
             lda  p8v_newChar
             cmp  (p8v_cellAt),y
             bne  _character

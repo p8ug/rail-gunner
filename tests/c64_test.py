@@ -22,7 +22,7 @@ switched on without one: its image is what the checks call the battery.
 
 VICE runs without a window (its -console mode), so the tests can run in the
 background; --window shows it.  Every question is a run of VICE from the
-start, so this takes about four and a half minutes.
+start, so this takes about five and a half minutes.
 """
 import contextlib
 import difflib
@@ -69,6 +69,12 @@ class C64(checks.Machine):
     def address(self, name):
         return SYMBOLS[name]
 
+    def play(self, frames, step=150):
+        """A game is played twice as long as on the consoles, 30 seconds: in
+        15 the steering of the checks can miss everything (rule 110, wave
+        20), and the game then scores nothing."""
+        return super().play(frames * 2, step)
+
     def execute(self, addresses):
         """Run to self.frame.  Returns the watched bytes of every frame and the
         CRC of the screen."""
@@ -109,6 +115,7 @@ def possible():
 
 # (wave, mode, name, the percent of full speed that it must reach): about
 # ten points below what was measured, the first 15 seconds of each wave
+# (the floors were set when a game was played for 15 seconds; it is 30 now)
 GAMES = {
     C64: ((1, 0, "classic, wave 1", 90), (12, 0, "classic, wave 12", 55), (20, 0, "classic, wave 20", 55),
           (20, 1, "Conway Life, wave 20", 55), (20, 2, "HighLife, wave 20", 50),
