@@ -81,6 +81,13 @@
 #     SID.  x64sc build/c64/railgunner64.prg runs it; tools/c64/c64.py runs
 #     it in VICE and says how fast it is.
 #
+# host:
+#     build/host/rail_gunner: a version for the computer that p8c runs on, a
+#     program of its own with a window (p8p8's host target, through SDL2):
+#     the X16's 40 by 30 cells.  It needs a p8c with the host target and SDL2
+#     (brew install sdl2, apt install libsdl2-dev).  build/host/rail_gunner
+#     runs it.
+#
 # test-nes:
 #     builds the NES version and nth, and runs tests/nes_test.py: the pages,
 #     a game in every mode and its speed, pause, the saved scores, the
@@ -108,6 +115,13 @@
 #     tests on a C64 and on a C128 in C64 mode (whose border runs at
 #     2 MHz), each in VICE, compared with tests/expected/c64.txt.
 #
+# test-host:
+#     builds the host version with -O 0 (build/host-test/rail_gunner, so
+#     that a poke reaches every variable) and runs tests/host_test.py: the
+#     shared checks, by p8p8's script of pads and pokes instead of the
+#     clock, with no window, compared with tests/expected/host.txt.  About
+#     6 seconds.
+#
 # clean:
 #     removes everything in `build/`
 
@@ -134,6 +148,7 @@ PCCARGSGEN=-srcdirs src:src/genesis:src/68000 -asmlist -target genesis
 PCCARGSSNES=-meminfo -srcdirs src:src/snes:src/nes:src/6502 -asmlist -target snes
 PCCARGSM65=-srcdirs src:src/mega65:src/6502 -asmlist -target mega65
 PCCARGSC64=-srcdirs src:src/c64:src/6502 -asmlist -target c64
+PCCARGSHOST=-srcdirs src:src/host:src/68000 -target host
 
 CX16PRG	= build/cx16/rail_gunner.prg
 GTROM	= build/gametank/rail_gunner.gtr
@@ -143,6 +158,7 @@ SNESROM	= build/snes/rail_gunner.sfc
 GENROM	= build/genesis/rail_gunner.gen
 M65PRG	= build/mega65/railgunner.prg
 C64PRG	= build/c64/railgunner64.prg
+HOSTBIN	= build/host/rail_gunner
 PROGS	= $(CX16PRG) $(GTROM)
 SRCS	= src/rail_gunner.p8
 COMMON	= $(SRCS) src/game.p8 src/scores.p8 src/controls.p8 src/life_field.p8 src/6502/game_hot.p8
@@ -152,11 +168,11 @@ GTSRCS	= $(COMMON) $(wildcard src/gametank/*.*)
 GTH	= build/gth
 CXX	?= c++
 
-.PHONY:	all check test clean run cx16 assets debug nes snes genesis mega65 c64 test-nes test-snes test-genesis test-c64
+.PHONY:	all check test clean run cx16 assets debug nes snes genesis mega65 c64 host test-host test-nes test-snes test-genesis test-c64
 
 all: $(PROGS)
 
-build/cx16 build/gametank build/gametank-debug build/nes build/snes build/genesis build/mega65 build/c64:
+build/cx16 build/gametank build/gametank-debug build/nes build/snes build/genesis build/mega65 build/c64 build/host build/host-test:
 	$(MD) $@
 
 $(CX16PRG): $(CX16SRCS) | build/cx16
@@ -216,6 +232,22 @@ c64:	$(C64PRG)
 # directory listing.
 $(C64PRG): $(COMMON) $(wildcard src/c64/*) | build/c64
 	$(PCC) $(PCCARGSC64) -o $(C64PRG) $(SRCS)
+
+host:	$(HOSTBIN)
+
+# The host version: its own directory, then src/68000 (the game's routines
+# that are assembly on a 6502, in Prog8; the host has no 6502).  It needs
+# p8p8's host target and SDL2 (tools/check_library.py).
+$(HOSTBIN): $(SRCS) src/game.p8 src/scores.p8 src/controls.p8 src/life_field.p8 $(wildcard src/host/*) $(wildcard src/68000/*) | build/host
+	@python3 tools/check_library.py host $(PCC)
+	$(PCC) $(PCCARGSHOST) -out build/host $(SRCS)
+
+test-host: $(SRCS) src/game.p8 src/scores.p8 src/controls.p8 src/life_field.p8 $(wildcard src/host/*) $(wildcard src/68000/*) | build/host-test
+	@python3 tools/check_library.py host $(PCC)
+	$(PCC) $(PCCARGSHOST) -O 0 -out build/host-test $(SRCS)
+	python3 tests/host_test.py > build/host_test.txt
+	diff tests/expected/host.txt build/host_test.txt
+	@echo all host tests passed
 
 # nth: a NES without a window, for tools/nes
 build/nth: tools/nes/nth.cpp tools/gametank/mos6502/mos6502.cpp | build/nes
