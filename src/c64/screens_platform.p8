@@ -244,6 +244,12 @@ screens {
         }
     }
 
+    ; While the scores are written (storage.write): the drive takes a second
+    ; or more, and no button is read meanwhile.  saveFailed() writes over it.
+    sub saving() {
+        video.caption(3, 20, 10, "SAVING...")
+    }
+
     sub saveFailed() {
         video.caption(3, 20, 10, "SAVE FAILED. SCORE KEPT IN RAM.")
     }

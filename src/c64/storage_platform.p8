@@ -30,7 +30,11 @@ storage {
     }
 
     ; Put size bytes in a slot, in place of what is there.
+    ; (The page says SAVING, and the sound stops: no button is read and no
+    ; note is played until the drive is done.)
     sub write(ubyte slot, uword buffer, uword size) -> bool {
+        screens.saving()
+        audio.hush()
         video.slow()
         diskio.delete(names[slot])
         void diskio.status_code()

@@ -170,6 +170,16 @@ audio {
         }}
     }
 
+    ; Before the disk is used, which stops the player for a second or more:
+    ; every voice is let go (it fades out), so that no note goes on sounding
+    ; meanwhile.  The next frame of sound starts them again.
+    sub hush() {
+        ubyte voice
+        for voice in 0 to 2 {
+            sound(voice, 0, 0, 0)
+        }
+    }
+
     ; No effect sounds.
     sub silence() {
         effectOff()
