@@ -29,7 +29,7 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
   Three more versions are being made: for the NES with the MMC1
   (`-target nesmmc1`), for the SNES (`-target snes`) and for the Sega
   Genesis (`-target genesis`).  See "The NES version", "The SNES version"
-  and "The Genesis version" below.
+  and "The Genesis version" below. For MEGA65, follow the pinned library setup in [BUILD.md](BUILD.md#mega65).
 - Use upstream p8p8 0.9.1 (`p8c`) and 64tass for all five versions and
   for releases: it is what CI downloads (`tools/ci/build.sh`).  The X16
   and the GameTank version build with 0.7.0 too; the NES and the SNES

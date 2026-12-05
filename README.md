@@ -1,8 +1,8 @@
-# Rail Gunner 1.3.1
+# Rail Gunner 1.4.0
 
 [Downloads](https://github.com/p8ug/rail-gunner/releases) · [Player and developer wiki](https://github.com/p8ug/rail-gunner/wiki) · [Contributing](CONTRIBUTOR.md)
 
-Rail Gunner is an original grid shooter written in [Prog8](https://prog8.readthedocs.io). Version 1.2.0 adds Gillham’s NES and SNES ports alongside the Commander X16 and GameTank versions. Version 1.3.0 adds Gillham’s Sega Genesis port. All five share the same game code. See the [NES guide](docs/NES-Version.md), [SNES guide](docs/SNES-Version.md), and [GameTank notes](#on-the-gametank) for platform differences. [Build instructions](BUILD.md) cover all five targets. The [Genesis guide](docs/Genesis-Version.md) describes controls and cartridge saves.
+Rail Gunner is an original grid shooter written in [Prog8](https://prog8.readthedocs.io). Version 1.2.0 adds Gillham’s NES and SNES ports alongside the Commander X16 and GameTank versions. Version 1.3.0 adds Gillham’s Sega Genesis port. Version 1.4.0 adds Gillham’s MEGA65 port. All six share the same game code. See the [NES guide](docs/NES-Version.md), [SNES guide](docs/SNES-Version.md), and [GameTank notes](#on-the-gametank) for platform differences. [Build instructions](BUILD.md) cover all six targets. The [Genesis guide](docs/Genesis-Version.md) describes controls and cartridge saves. The [MEGA65 guide](docs/MEGA65-Version.md) covers emulator setup and controls.
 
 Your one-cell ship faces up and starts with a single gun in the center. At wave 6, two guns fire on either side of the ship. At wave 12, the center gun joins them. At either wall, the outside lane drops away. Each round hits at most one target.
 

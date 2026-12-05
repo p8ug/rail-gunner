@@ -119,6 +119,20 @@ python3 tools/genesis/hear.py                                   # MAME's recordi
 
 The speed of a game varies by several points with what happens in it: `--step 110` to `--step 190` changes the steering, and the mean of a few is what to compare.
 
+## MEGA65
+
+The release builds the MEGA65 port using p8p8 0.9.1 and [p8p8-lib commit `96ab0ca`](https://github.com/gillham/p8p8-lib/tree/96ab0cac438dd45456ab84e94cc3623499b94886). This library provides `mega65_tiles.seen()` and `mega65_audio.release()`. The other targets use the 0.9.1 release library.
+
+From the source checkout on Linux, place 64tass on PATH and run:
+
+```sh
+git clone https://github.com/gillham/p8p8-lib.git build/mega65-lib
+git -C build/mega65-lib checkout --detach 96ab0cac438dd45456ab84e94cc3623499b94886
+PATH="$PWD/tools/linux/64tass:$PATH" make PCC="$PWD/tools/linux/p8p8/bin/p8c -lib $PWD/build/mega65-lib" mega65
+```
+
+The resulting file is `build/mega65/railgunner.prg`. CI requires it for every release. [MEGA65 player guide](docs/MEGA65-Version.md)
+
 ## Tests
 
 CI (`.github/workflows/ci.yml`, for every pull request, and the release workflow) runs `sh tools/ci/build.sh`: `make check test` and the offline X16 build, and `make test-nes test-snes test-genesis` (the script names the p8p8 release that it downloads; it fails when the NES, the SNES or the Genesis image is not built, so a release is not made without them; both workflows build the Genesis version's assembler and linker first). CI has no emulator and no console's ROM, so the SNES version is only built there and its header checked; `make test-snes` with MAME, the speed measurements and `tools/snes/hear.py` are for a developer's computer.

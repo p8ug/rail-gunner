@@ -57,3 +57,14 @@ done
 make PCC="$pcc" test-genesis
 test -s build/genesis/rail_gunner.gen
 sha256sum build/genesis/rail_gunner.gen
+
+# The MEGA65 port uses library routines added after p8p8 0.9.1.
+mega65_commit=96ab0cac438dd45456ab84e94cc3623499b94886
+mega65_lib="$upstream/mega65-$mega65_commit"
+mkdir -p "$mega65_lib"
+git -C "$mega65_lib" init -q
+git -C "$mega65_lib" fetch -q --depth=1 https://github.com/gillham/p8p8-lib.git "$mega65_commit"
+git -C "$mega65_lib" checkout -q --detach "$mega65_commit"
+make PCC="$compiler/bin/p8c -lib $mega65_lib" mega65
+test -s build/mega65/railgunner.prg
+sha256sum build/mega65/railgunner.prg
