@@ -1,8 +1,8 @@
 # Rail Gunner on the Commodore 64
 
-The C64 version is not in a release yet. Build it from the source with `make c64` ([build guide](../BUILD.md#c64)), which writes `build/c64/railgunner.prg`. Copy that file to a disk, then type `LOAD "RAILGUNNER",8` and `RUN`. In VICE, `x64sc build/c64/railgunner.prg` starts it.
+Releases after 1.4.0 include the C64 version as `railgunner.prg` ([releases](https://github.com/p8ug/rail-gunner/releases)). Copy it to a disk, then type `LOAD "RAILGUNNER",8` and `RUN`. In VICE, `x64sc railgunner.prg` starts it. `make c64` builds it from the source ([build guide](../BUILD.md#c64)) as `build/c64/railgunner.prg`. (In 1.4.0, `railgunner.prg` was the MEGA65 version, which is now `railgunner65.prg`.)
 
-The version is made for NTSC machines; it has not been tried on a PAL one. A C128 runs it in C64 mode (`GO64`, or hold the Commodore key while switching it on). It finds out that it is on a C128 and runs the processor at 2 MHz while the border is drawn, so it is faster there.
+The version is made for NTSC machines; it has not been tried on a PAL one. A C128 runs it in C64 mode (`GO64`, or hold the Commodore key while switching it on). It finds out that it is on a C128 and runs the processor at 2 MHz while the border is drawn, so it is faster there. On a C64 Ultimate in turbo mode (tried at 20 MHz) it runs at full speed.
 
 | Action | Keyboard | Joystick in port 2 |
 |---|---|---|
@@ -24,4 +24,4 @@ The high scores are saved to `railgunner.sco` and `railgunner.bak` on the disk i
 
 ## Testing
 
-`make test-c64` plays the game in VICE on a C64 and on a C128 in C64 mode: the pages, a game in every mode with a floor for its speed, pause, the end of a game and the saved scores. A real C64 and C128 have not been tested yet.
+`make test-c64` plays the game in VICE on a C64 and on a C128 in C64 mode: the pages, a game in every mode with a floor for its speed, pause, the end of a game and the saved scores. It has been played, with scores saved and loaded, in VICE on a C64 and a C128 and on a C64 Ultimate.

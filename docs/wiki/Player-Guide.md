@@ -35,7 +35,7 @@ Open [rail_gunner.gen](https://github.com/p8ug/rail-gunner/releases/download/v1.
 
 For MEGA65, download [railgunner.prg](https://github.com/p8ug/rail-gunner/releases/download/v1.4.0/railgunner.prg). Use a joystick in port 2 or the cursor keys. Space, Z, or X fires. Return pauses and C or RUN/STOP goes back. [MEGA65 player guide](https://github.com/p8ug/rail-gunner/blob/v1.4.0/docs/MEGA65-Version.md)
 
-A Commodore 64 version is being made; it is not in a release yet. It also runs on a C128 in C64 mode. Build it with `make c64`, or see the [C64 player guide](https://github.com/p8ug/rail-gunner/blob/main/docs/C64-Version.md). Use a joystick in port 2 or the cursor keys. Space or Z fires. Return pauses and C or RUN/STOP goes back.
+For the Commodore 64, or a C128 in C64 mode, releases after 1.4.0 include `railgunner.prg` (in 1.4.0 that name is the MEGA65 version, now `railgunner65.prg`): load it from a disk in drive 8. [C64 player guide](https://github.com/p8ug/rail-gunner/blob/main/docs/C64-Version.md) Use a joystick in port 2 or the cursor keys. Space or Z fires. Return pauses and C or RUN/STOP goes back.
 
 On the X16, the four dedicated cursor keys move the ship. On the numeric keypad, 8 moves up, 2 down, 4 left, and 6 right. On the X16 the other movement aliases are 1 for up, grave for down, Left Ctrl for left, and 2 for right. Hold Fire for auto-fire. You start with one gun, get two side guns at wave 6, and add the center gun at wave 12. The outward gun cannot fire off the grid.
 

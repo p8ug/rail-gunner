@@ -24,7 +24,7 @@ The Sega Genesis port is in `src/genesis/` (`make genesis`, with p8p8 0.9.1 or l
 
 For a new port, implement `input.init()`, `input.poll()`, and `input.shutdown()` in its `input_platform.p8` and set `input.CAN_EXIT` for its title screen. Map hardware keys and buttons to the action bits in `src/controls.p8`. Poll once per frame and return every active action together so players can move while holding Fire. The game derives menu presses from changes in that byte.
 
-Draft and stable tags share one release workflow. Each release includes the X16 PRG, the GameTank emulator and flash images, the NES, SNES, and Genesis images, the MEGA65 PRG, the runtime and build ZIPs, and `SHA256SUMS`. Use `vMAJOR.MINOR.PATCH-rcN` for a draft and `vMAJOR.MINOR.PATCH` for a stable release.
+Draft and stable tags share one release workflow. Each release includes the X16 PRG, the GameTank emulator and flash images, the NES, SNES, and Genesis images, the MEGA65 PRG (`railgunner65.prg`; `railgunner.prg` in 1.4.0), the C64 PRG (`railgunner.prg`, after 1.4.0), the runtime and build ZIPs, and `SHA256SUMS`. Use `vMAJOR.MINOR.PATCH-rcN` for a draft and `vMAJOR.MINOR.PATCH` for a stable release.
 
 On the GameTank the program is a cartridge of 16 KB banks: `-meminfo` (which `make` passes) prints how full the fixed bank and each bank are, and the fixed bank and the 6 KB of RAM are the tight ones. A frame there is about 59,600 cycles, under half of the X16's.
 
@@ -34,4 +34,4 @@ The historical 1.0 sources (commit `e661603`) reproduce `RAILGUN-1.0-REFERENCE.P
 
 For MEGA65, use p8p8 0.10.0 or later ([build guide](https://github.com/p8ug/rail-gunner/blob/main/BUILD.md#mega65)). CI builds the MEGA65 PRG. Gillham checked the title and attract demo in Xemu.
 
-The Commodore 64 port is in `src/c64/` (`make c64`). The C64's text screen shows 25 of the arena's 30 rows, with the HUD in the top one, and the picture changes every other tick. On a C128 in C64 mode it runs the processor at 2 MHz while the border is drawn. `make test-c64` runs the console checks in VICE on a C64 and a C128; CI only builds it. It is not in a release yet. [C64-Version.md](https://github.com/p8ug/rail-gunner/blob/main/docs/C64-Version.md)
+The Commodore 64 port is in `src/c64/` (`make c64`). The C64's text screen shows 25 of the arena's 30 rows, with the HUD in the top one, and the picture changes every other tick. On a C128 in C64 mode it runs the processor at 2 MHz while the border is drawn. `make test-c64` runs the console checks in VICE on a C64 and a C128; CI only builds it. Releases after 1.4.0 include it. [C64-Version.md](https://github.com/p8ug/rail-gunner/blob/main/docs/C64-Version.md)
