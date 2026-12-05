@@ -63,6 +63,8 @@ video {
 
     const bool SHOTS_ARE_SPRITES = false    ; the pulses and the bolts are cells of the grid
 
+    const bool HALF_PICTURES = false       ; a picture every tick (the C64 draws one every other tick)
+
     sub drawShots() {
     }
 

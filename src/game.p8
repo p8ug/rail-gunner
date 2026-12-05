@@ -516,6 +516,9 @@ game {
 
     sub arena() {
         ubyte x, y
+        if video.HALF_PICTURES {
+            pictureOpen = false         ; what is drawn here is erased in the next tick
+        }
         video.blackout()
         video.wipeText()
         for x in 0 to COLUMNS - 1 {
@@ -782,32 +785,42 @@ game {
         }
     }
 
+    ; video.HALF_PICTURES: a tick erased what moves, and its picture is
+    ; drawn after the next tick.
+    bool pictureOpen
+
     sub gameTick() {
         phase++
         video.setup()
         video.buffering = true
-        hot.eraseObjects()
-        if refillX != 0 {
-            hot.restoreCell(refillX, refillY)
-        }
-        if lifePreview != 0 {
-            drawLifePreview(true)
-        }
-        ubyte railSlot
-        for railSlot in 0 to RAIL_PODS-1 {
-            if railPodAge[railSlot] != 0 {
-                hot.restoreCell(railPodX[railSlot], railPodY[railSlot])
+        ; (a machine that draws a picture every other tick erases only in
+        ; the tick after one was drawn: pictureOpen)
+        if not video.HALF_PICTURES or not pictureOpen {
+            hot.eraseObjects()
+            if refillX != 0 {
+                hot.restoreCell(refillX, refillY)
             }
-        }
-        if railShotActive {
-            hot.restoreCell(railShotX, railShotY)
+            if lifePreview != 0 {
+                drawLifePreview(true)
+            }
+            ubyte railSlot
+            for railSlot in 0 to RAIL_PODS-1 {
+                if railPodAge[railSlot] != 0 {
+                    hot.restoreCell(railPodX[railSlot], railPodY[railSlot])
+                }
+            }
+            if railShotActive {
+                hot.restoreCell(railShotX, railShotY)
+            }
         }
         ubyte spark
         for spark in 0 to IMPACTS-1 {
             if sparkLife[spark] != 0 {
-                hot.restoreCell(sparkX[spark], sparkY[spark])
-                if not fieldMode and sparkLife[spark] > 4 {
-                    impactFragments(spark, true)
+                if not video.HALF_PICTURES or not pictureOpen {
+                    hot.restoreCell(sparkX[spark], sparkY[spark])
+                    if not fieldMode and sparkLife[spark] > 4 {
+                        impactFragments(spark, true)
+                    }
                 }
                 sparkLife[spark]--
             }
@@ -841,7 +854,13 @@ game {
         if not shipLost {
             fleet()
         }
-        drawObjects(true)
+        if video.HALF_PICTURES {
+            ; a picture after the second tick, or at once when the ship is lost
+            pictureOpen = not pictureOpen and not shipLost
+        }
+        if not video.HALF_PICTURES or not pictureOpen {
+            drawObjects(true)
+        }
         if hudDirty {
             drawHud()
         }

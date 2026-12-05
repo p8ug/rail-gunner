@@ -1,6 +1,6 @@
 # Rail Gunner on MEGA65
 
-Download `railgunner.prg` from the [release page](https://github.com/p8ug/rail-gunner/releases/tag/v1.4.0) and open it with `xmega65 -prg railgunner.prg`. The port uses a 40 × 30 grid with music and effects arranged for the MEGA65’s four SIDs.
+Download `railgunner65.prg` from the [release page](https://github.com/p8ug/rail-gunner/releases) and open it with `xmega65 -prg railgunner65.prg`. Release 1.4.0 named it `railgunner.prg`; later releases use that name for the C64 version. The port uses a 40 × 30 grid with music and effects arranged for the MEGA65’s four SIDs.
 
 | Action | Keyboard | Joystick in port 2 |
 |---|---|---|

@@ -1,6 +1,6 @@
 # Developer guide
 
-Clone [p8ug/rail-gunner](https://github.com/p8ug/rail-gunner) and use `main` for development or the `v1.4.0` tag to rebuild the stable release. The checkout includes p8p8 0.9.1, its standard library, 64tass 1.60.3243, and the source and generated music assets. Run `build.cmd` from Command Prompt on Windows x64 or `sh build.sh` on Linux x86-64 with glibc 2.38 or later. Both produce `build/RAILGUN.PRG`, the Commander X16 version. With [upstream p8p8 0.8.0](https://github.com/gillham/p8p8/releases/tag/v0.8.0) and 64tass on the path, `make` builds the X16 and GameTank versions and `make test` runs the automated GameTank tests. Use [GameTankEmulator](https://github.com/clydeshaffer/GameTankEmulator) to try `build/gametank/rail_gunner.gtr` or the release image. [Build and music regeneration instructions](https://github.com/p8ug/rail-gunner/blob/v1.4.0/BUILD.md)
+Clone [p8ug/rail-gunner](https://github.com/p8ug/rail-gunner) and use `main` for development or the `v1.4.0` tag to rebuild the stable release. The checkout includes p8p8 0.10.0, its standard library, 64tass 1.60.3243, and the source and generated music assets. Run `build.cmd` from Command Prompt on Windows x64 or `sh build.sh` on Linux x86-64 with glibc 2.38 or later. Both produce `build/RAILGUN.PRG`, the Commander X16 version. With [upstream p8p8 0.8.0](https://github.com/gillham/p8p8/releases/tag/v0.8.0) and 64tass on the path, `make` builds the X16 and GameTank versions and `make test` runs the automated GameTank tests. Use [GameTankEmulator](https://github.com/clydeshaffer/GameTankEmulator) to try `build/gametank/rail_gunner.gtr` or the release image. [Build and music regeneration instructions](https://github.com/p8ug/rail-gunner/blob/v1.4.0/BUILD.md)
 
 All six platforms build from the shared game code in `src/`. The compiler also searches the directory for the target, such as `src/cx16/` for the X16. The SNES build searches `src/nes/` last to reuse the NES menu pages and HUD.
 
@@ -24,7 +24,7 @@ The Sega Genesis port is in `src/genesis/` (`make genesis`, with p8p8 0.9.1 or l
 
 For a new port, implement `input.init()`, `input.poll()`, and `input.shutdown()` in its `input_platform.p8` and set `input.CAN_EXIT` for its title screen. Map hardware keys and buttons to the action bits in `src/controls.p8`. Poll once per frame and return every active action together so players can move while holding Fire. The game derives menu presses from changes in that byte.
 
-Draft and stable tags share one release workflow. Each release includes the X16 PRG, the GameTank emulator and flash images, the NES, SNES, and Genesis images, the MEGA65 PRG, the runtime and build ZIPs, and `SHA256SUMS`. Use `vMAJOR.MINOR.PATCH-rcN` for a draft and `vMAJOR.MINOR.PATCH` for a stable release.
+Draft and stable tags share one release workflow. Each release includes the X16 PRG, the GameTank emulator and flash images, the NES, SNES, and Genesis images, the MEGA65 PRG (`railgunner65.prg`; `railgunner.prg` in 1.4.0), the C64 PRG (`railgunner.prg`, after 1.4.0), the runtime and build ZIPs, and `SHA256SUMS`. Use `vMAJOR.MINOR.PATCH-rcN` for a draft and `vMAJOR.MINOR.PATCH` for a stable release.
 
 On the GameTank the program is a cartridge of 16 KB banks: `-meminfo` (which `make` passes) prints how full the fixed bank and each bank are, and the fixed bank and the 6 KB of RAM are the tight ones. A frame there is about 59,600 cycles, under half of the X16's.
 
@@ -32,4 +32,6 @@ The historical 1.0 sources (commit `e661603`) reproduce `RAILGUN-1.0-REFERENCE.P
 
 [Contributor guide](https://github.com/p8ug/rail-gunner/blob/main/CONTRIBUTOR.md) · [Agent handoff](https://github.com/p8ug/rail-gunner/blob/main/AGENTS.md) · [Replay evidence](https://github.com/p8ug/rail-gunner/blob/main/REPLAY-RESULTS.md)
 
-For MEGA65, use p8p8 0.9.1 with the pinned library in the [build guide](https://github.com/p8ug/rail-gunner/blob/v1.4.0/BUILD.md#mega65). CI builds the MEGA65 PRG. Gillham checked the title and attract demo in Xemu.
+For MEGA65, use p8p8 0.10.0 or later ([build guide](https://github.com/p8ug/rail-gunner/blob/main/BUILD.md#mega65)). CI builds the MEGA65 PRG. Gillham checked the title and attract demo in Xemu.
+
+The Commodore 64 port is in `src/c64/` (`make c64`). The C64's text screen shows 25 of the arena's 30 rows, with the HUD in the top one, and the picture changes every other tick. On a C128 in C64 mode it runs the processor at 2 MHz while the border is drawn. `make test-c64` runs the console checks in VICE on a C64 and a C128; CI only builds it. Releases after 1.4.0 include it. [C64-Version.md](https://github.com/p8ug/rail-gunner/blob/main/docs/C64-Version.md)

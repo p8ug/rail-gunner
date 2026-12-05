@@ -2,7 +2,7 @@
 
 [Downloads](https://github.com/p8ug/rail-gunner/releases) · [Player and developer wiki](https://github.com/p8ug/rail-gunner/wiki) · [Contributing](CONTRIBUTOR.md)
 
-Rail Gunner is an original grid shooter written in [Prog8](https://prog8.readthedocs.io). Version 1.2.0 adds Gillham’s NES and SNES ports alongside the Commander X16 and GameTank versions. Version 1.3.0 adds Gillham’s Sega Genesis port. Version 1.4.0 adds Gillham’s MEGA65 port. All six share the same game code. See the [NES guide](docs/NES-Version.md), [SNES guide](docs/SNES-Version.md), and [GameTank notes](#on-the-gametank) for platform differences. [Build instructions](BUILD.md) cover all six targets. The [Genesis guide](docs/Genesis-Version.md) describes controls and cartridge saves. The [MEGA65 guide](docs/MEGA65-Version.md) covers emulator setup and controls.
+Rail Gunner is an original grid shooter written in [Prog8](https://prog8.readthedocs.io). Version 1.2.0 adds Gillham’s NES and SNES ports alongside the Commander X16 and GameTank versions. Version 1.3.0 adds Gillham’s Sega Genesis port. Version 1.4.0 adds Gillham’s MEGA65 port. All seven share the same game code. See the [NES guide](docs/NES-Version.md), [SNES guide](docs/SNES-Version.md), and [GameTank notes](#on-the-gametank) for platform differences. [Build instructions](BUILD.md) cover all seven targets. The [Genesis guide](docs/Genesis-Version.md) describes controls and cartridge saves. The [MEGA65 guide](docs/MEGA65-Version.md) covers emulator setup and controls. Releases after 1.4.0 add Gillham’s Commodore 64 port, which also runs on a C128 in C64 mode. The [C64 guide](docs/C64-Version.md) covers loading it and its controls.
 
 Your one-cell ship faces up and starts with a single gun in the center. At wave 6, two guns fire on either side of the ship. At wave 12, the center gun joins them. At either wall, the outside lane drops away. Each round hits at most one target.
 
@@ -117,6 +117,7 @@ make run        # the GameTank version in GameTankEmulator
 | `src/nes/`, `tools/nes/`, `proto/nes/` | A version for the NES (MMC1) that is being made: `make nes`. Releases after 1.1.0 include it; [BUILD.md](BUILD.md#nes) has more |
 | `src/snes/`, `tools/snes/` | A version for the SNES that is being made: `make snes`. It shares its pages of text with the NES version, and releases after 1.1.0 include it; [BUILD.md](BUILD.md#snes) has more |
 | `src/genesis/`, `src/68000/`, `tools/genesis/` | A version for the Sega Genesis that is being made: `make genesis`. The port is written entirely in Prog8. [BUILD.md](BUILD.md#genesis) has more |
+| `src/c64/`, `tools/c64/` | A version for the Commodore 64 (NTSC) and the C128 in C64 mode that is being made: `make c64`, and `make test-c64` with VICE. [BUILD.md](BUILD.md#c64) has more |
 | `src/6502/` | The game's routines that are assembly on a 6502, for the X16, the GameTank, the NES and the SNES (`src/68000/` has them in Prog8) |
 | `tools/gametank/` | Makes the GameTank's pictures and sound, and `gth`, the GameTank without a window that the tests run in |
 | `src/gametank/debug/` | For `make debug`: a cartridge that shows on the screen how far it got |

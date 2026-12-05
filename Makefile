@@ -69,10 +69,17 @@
 #     MAME, tools/genesis/profile.py says where its time goes.
 #
 # mega65:
-#     build/mega65/railgunner.prg: a version for the MEGA65, which is being
+#     build/mega65/railgunner65.prg: a version for the MEGA65, which is being
 #     made: the X16's 40 by 30 cells.  It needs a p8c whose library has
-#     mega65_tiles.seen() and mega65_audio.release() (newer than p8p8 0.9.1).
-#     xmega65 -prg build/mega65/railgunner.prg runs it.
+#     mega65_tiles.seen() and mega65_audio.release() (p8p8 0.10.0 or later).
+#     xmega65 -prg build/mega65/railgunner65.prg runs it.
+#
+# c64:
+#     build/c64/railgunner.prg: a version for the Commodore 64 (NTSC), which
+#     is being made: the arena's 25 rows in the text screen, the HUD in its
+#     top row, a picture every other tick, the song and the effects on the
+#     SID.  x64sc build/c64/railgunner.prg runs it; tools/c64/c64.py runs
+#     it in VICE and says how fast it is.
 #
 # test-nes:
 #     builds the NES version and nth, and runs tests/nes_test.py: the pages,
@@ -94,6 +101,12 @@
 #     the picture chip that MAME allows).  When
 #     MAME is there it also runs tests/genesis_test.py in MAME and compares with
 #     tests/expected/genesis.txt: about four minutes.
+#
+# test-c64:
+#     builds the C64 version and, when VICE is there (x64sc, x128 and
+#     c1541), runs tests/c64_test.py: the checks of the other versions'
+#     tests on a C64 and on a C128 in C64 mode (whose border runs at
+#     2 MHz), each in VICE, compared with tests/expected/c64.txt.
 #
 # clean:
 #     removes everything in `build/`
@@ -120,6 +133,7 @@ PCCARGSNES=-meminfo -srcdirs src:src/nes:src/6502 -asmlist -target nesmmc1
 PCCARGSGEN=-srcdirs src:src/genesis:src/68000 -asmlist -target genesis
 PCCARGSSNES=-meminfo -srcdirs src:src/snes:src/nes:src/6502 -asmlist -target snes
 PCCARGSM65=-srcdirs src:src/mega65:src/6502 -asmlist -target mega65
+PCCARGSC64=-srcdirs src:src/c64:src/6502 -asmlist -target c64
 
 CX16PRG	= build/cx16/rail_gunner.prg
 GTROM	= build/gametank/rail_gunner.gtr
@@ -127,7 +141,8 @@ GTDEBUG	= build/gametank-debug/rail_gunner.gtr
 NESROM	= build/nes/rail_gunner.nes
 SNESROM	= build/snes/rail_gunner.sfc
 GENROM	= build/genesis/rail_gunner.gen
-M65PRG	= build/mega65/railgunner.prg
+M65PRG	= build/mega65/railgunner65.prg
+C64PRG	= build/c64/railgunner.prg
 PROGS	= $(CX16PRG) $(GTROM)
 SRCS	= src/rail_gunner.p8
 COMMON	= $(SRCS) src/game.p8 src/scores.p8 src/controls.p8 src/life_field.p8 src/6502/game_hot.p8
@@ -137,11 +152,11 @@ GTSRCS	= $(COMMON) $(wildcard src/gametank/*.*)
 GTH	= build/gth
 CXX	?= c++
 
-.PHONY:	all check test clean run cx16 assets debug nes snes genesis mega65 test-nes test-snes test-genesis
+.PHONY:	all check test clean run cx16 assets debug nes snes genesis mega65 c64 test-nes test-snes test-genesis test-c64
 
 all: $(PROGS)
 
-build/cx16 build/gametank build/gametank-debug build/nes build/snes build/genesis build/mega65:
+build/cx16 build/gametank build/gametank-debug build/nes build/snes build/genesis build/mega65 build/c64:
 	$(MD) $@
 
 $(CX16PRG): $(CX16SRCS) | build/cx16
@@ -186,11 +201,19 @@ mega65:	$(M65PRG)
 # The MEGA65 version: its own directory, then src/6502 (the 45GS02 runs the
 # 6502 code of the game's routines that are assembly).  It needs
 # mega65_tiles.seen() for the 30 rows (tools/check_library.py).  The program
-# is railgunner.prg (-o): an underscore is a left arrow in a directory
-# listing.
+# is railgunner65.prg (-o; railgunner.prg is the C64's): an underscore is a
+# left arrow in a directory listing.
 $(M65PRG): $(COMMON) $(wildcard src/mega65/*) | build/mega65
 	@python3 tools/check_library.py mega65 $(PCC)
 	$(PCC) $(PCCARGSM65) -o $(M65PRG) $(SRCS)
+
+c64:	$(C64PRG)
+
+# The C64 version: its own directory, then src/6502.  The program is
+# railgunner.prg (-o): an underscore is a left arrow in the C64's
+# directory listing.
+$(C64PRG): $(COMMON) $(wildcard src/c64/*) | build/c64
+	$(PCC) $(PCCARGSC64) -o $(C64PRG) $(SRCS)
 
 # nth: a NES without a window, for tools/nes
 build/nth: tools/nes/nth.cpp tools/gametank/mos6502/mos6502.cpp | build/nes
@@ -243,6 +266,10 @@ test-genesis: $(GENROM)
 	python3 tools/check_image.py $(GENROM)
 	python3 tests/genesis_blastem.py --image $(GENROM)
 	python3 tests/genesis_test.py --compare tests/expected/genesis.txt
+
+# The C64 version, in VICE (a C64 and a C128) when VICE is there.
+test-c64: $(C64PRG)
+	python3 tests/c64_test.py --compare tests/expected/c64.txt
 
 #
 # end-of-file

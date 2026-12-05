@@ -1,5 +1,115 @@
 # Changes
 
+## 0.10.0
+
+Level with upstream's master at 3ed627e5c (2026-12-04; the library is that
+of e42f04c72, which upstream has not changed since) and the LLVM branch at
+61da17e5b (2026-11-29).
+
+### Added
+
+- MEGA65, what most games would otherwise write themselves:
+  - `p8m65assets` (`tools/p8m65assets.py`, installed beside `p8c`): PNG files
+    to tiles with a map and colours, to sheets for `mega65_fb`, and to the
+    machine's 16 colour sprites; WAV files to 8 bit samples.  Python 3 and
+    nothing else.  `mega65_tiles.cells` puts such a map on the screen.
+  - `mega65_sprites`: collisions.  `check()` once a frame, then `hit(n)`,
+    `hit_background(n)`, `touching(a, b)`; `overlap(a, b)` compares the
+    sprites' rectangles without the chip.
+  - `mega65_palette`: `fade_in`, `fade_out` and `fade_step` for a fade over
+    a number of frames, from the game's loop or the frame interrupt, and
+    `cycle` to move a run of colours one place.
+  - `mega65_save`: `read`, `write` and `erase` for a small file on the disk
+    with a mark and a checksum; `read` says true only for a file that is
+    whole and of the size asked for.
+  - `mega65_machine`: `mega65.model()`, `has_attic()`, `attic_megabytes()`
+    and `rom_version()`.
+  All of it was run in Xemu only (`make m65lib`, `make m65assets`).
+- Overlays on the TRS-80 Model 4 with 128 KB (`-target trs80m4`):
+  `%overlay 1` and `%overlay 2` are the two banks of the second 64 KB,
+  29 KB each at $8000, brought there by the DOS's `@BANK`; the main program
+  stays below $8000.  Each overlay is a file beside the program
+  (`name.ov1`, `name.ov2`, for the disk as `NAME/OV1`, `NAME/OV2`) that the
+  program loads at its start.  `%option overlay_data` and floats work.  On
+  a 64 KB machine, with a bank in use, or without the files the program
+  says so and ends.  `sys.ticks()` works from an overlay.  `make m4overlay`
+  runs it in trs80gp from a disk.
+- `-target zxspectrum128`: the ZX Spectrum 128, +2 and +3, and overlays on
+  a Z80 machine.  `%overlay 1` to `%overlay 5` put code into the RAM banks
+  beyond 64 KB (banks 1, 3, 4, 6 and 7, 16 KB each), which are at $c000
+  while their code runs; the program itself is at $6000 with a stack of its
+  own.  The tape file has the overlays after the program, and the program
+  loads them into their banks when it starts (on a 48K machine it says that
+  it needs a 128).  Floats work with overlays.  `%option overlay_data`
+  puts a block's strings and arrays into its overlay beside the code; the
+  library and the main program can be handed them, and what is written to
+  them stays.  `zx128` chooses a bank for a program's data.  `-meminfo` reports a Z80 program too, and
+  `-nooverlays` builds it in one piece.  On MAME's +2: `make zxoverlay`
+  (the X16's overlay test programs and three more), `make zx128cmp`.
+- `-target zxspectrum`: the Sinclair ZX Spectrum (48K).  The program is a
+  tape file (`.tap`) with a BASIC line in front that loads and starts it:
+  `LOAD ""`.  Text of 32 by 24 characters drawn into the picture with a
+  colour for every cell, the screen moving up at its end, `txt.getchr`
+  reading a character back from its picture; the ROM's keys and clock
+  (`sys.wait`, `sys.ticks`); a `zx` module with the border, ink, paper,
+  bright and flash, pixels, the speaker, the keyboard's rows and a Kempston
+  joystick; floats by z88dk.  The program returns to BASIC.  No files yet.
+  The test programs print on a Spectrum in MAME what they print on the
+  host (`make zxcmp`: 78 the same, none different; `make zxscreen`).
+  `output_format = tap` in a Z80 target file.
+- MEGA65: the first modules for games.  `mega65_dma` (copies and fills by
+  the DMA controller with a transparent value, steps on either side and
+  lists of jobs), `mega65_palette` (colours, tables of them, dimmed for
+  fades, the four palettes), `mega65_tiles` (a screen of 40 or 80 columns
+  of full colour tiles and text, with flips), `mega65_sprites` (the eight
+  sprites in 16 colours, any height, pictures anywhere in chip RAM),
+  `mega65_input` (joysticks and keys as two pads, with the GameTank
+  library's names), `mega65_fb` (a picture of pixels with two pages, boxes
+  and sprites from a sheet with a transparent colour, drawn by DMA jobs),
+  `mega65_audio` (the four SIDs' twelve voices as `tone` and `noise`, the
+  sample channels), `mega65_files` (a file of the SD card to any address,
+  by the hypervisor), `mega65_music` (a song and effects from tables, at
+  one speed on PAL and NTSC), `mega65_random`.  `mega65_tiles` scrolls
+  over a map larger than the picture and shows up to 30 rows; it and `mega65_fb` write strings
+  and numbers.  `mega65.await_frame` and `await_ticks` are a game loop's
+  wait.  In `syslib`:
+  `mega65.on_vblank`, `mega65.frames`, `wait_frame`, `wait_frames`,
+  `is_ntsc`, `screen_off`, `screen_on`, and the names of the DMA
+  controller's, the arithmetic unit's and the hypervisor's registers.
+  `lib/docs/mega65_sdk.md` describes them.
+
+### Changed
+
+- MEGA65: overlays are kept in the attic RAM (from `$8000000`), not in
+  banks 4 and 5, which are the picture's now.  A machine without attic RAM
+  needs `overlay_store = $40000` in the target file.
+- MEGA65: a program runs at 40 MHz whatever BASIC's `SPEED` was, and the
+  speed, the interrupt vector and Z are put back at its end.
+
+- 6502: `p[i]` in a `for` loop over a word `i` no longer adds `i` to `p`
+  every time: the loop keeps the element's address in a hidden zero page
+  pointer that steps with `i`, where the body cannot change `p` or `i` (no
+  assignment to them, no call, their addresses taken nowhere).  C-Bench-64's
+  sieve on the C64: 21.26 s before, 18.87 s now.
+- GameTank: a switch of the cartridge's bank takes about 170 cycles (it was
+  480), and 12 when the bank is there already.  The routine goes by its
+  copy of the bank number at `$01`; `cartbank.always` is the entry that
+  does not.  The far call no longer saves X around it, and `xcartbank`,
+  the first version of the routine in Prog8, is gone from `syslib.p8`.
+
+### Fixed
+
+- MEGA65: `txt.setchr`, `setclr`, `setcc`, `getchr`, `getclr`, the four
+  scrolls and the fills are right in every screen of the KERNAL's (40 by
+  25, 80 by 25, 80 by 50): they take the screen's place and width from the
+  picture chip.  `txt.width()` and `txt.height()` were one too small.
+- MEGA65: `sys.set_irq` and `sys.set_rasterirq` left the interrupt with
+  three pulls where this KERNAL pushes five, went on to an address of one
+  ROM version, and `sys.restore_irq` turned off the raster interrupt that
+  this KERNAL's clock and keyboard hang on.  A handler that returns false
+  now tells the picture chip that its interrupt was seen to.
+- MEGA65: `cbm.COLOR` is `$f1`.
+
 ## 0.9.1
 
 Level with upstream's master at 18f5e1875 (2026-12-02; the library is that

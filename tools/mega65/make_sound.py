@@ -45,14 +45,14 @@ DRUM_RATE = [25, 22, 21, 19, 19, 19, 30, 30, 29, 29, 28, 28]
 DRUM_VOLUME = [36, 27, 18, 9, 3, 0, 30, 27, 21, 15, 9, 3]
 
 
-def pitch(hertz):
+def pitch(hertz, clock=SID_CLOCK):
     """A tone's frequency register."""
-    return max(1, min(65535, round(hertz * (1 << 24) / SID_CLOCK)))
+    return max(1, min(65535, round(hertz * (1 << 24) / clock)))
 
 
-def noise(hertz):
+def noise(hertz, clock=SID_CLOCK):
     """A noise's frequency register, for a noise clocked this many times a second."""
-    return max(1, min(65535, round(hertz * (1 << 20) / SID_CLOCK)))
+    return max(1, min(65535, round(hertz * (1 << 20) / clock)))
 
 
 def level(snes_volume):
@@ -71,7 +71,14 @@ def data(values):
                               for n in range(0, len(values), 16)] + ["    }}"]
 
 
-def main():
+def main(out=OUT, clock=SID_CLOCK, machine="the MEGA65", made_by="tools/mega65/make_sound.py",
+         player="src/mega65/audio_platform.p8"):
+    """Write the data; tools/c64/make_sound.py calls this for the C64's SID and its clock."""
+    def pitch(hertz):
+        return globals()["pitch"](hertz, clock)
+
+    def noise(hertz):
+        return globals()["noise"](hertz, clock)
     patterns, orders, bars = nes.song()
     made = nes.effects()
     pitches = [pitch(440 * 2 ** ((nes.LOWEST + n - 69) / 12)) for n in range(nes.NOTES)]
@@ -85,9 +92,9 @@ def main():
     t = nes.gametank.x16_tables()
     shot = range(SHOT_FRAMES)
     lines = [
-        "; Rail Gunner's sound data for the MEGA65: made by tools/mega65/make_sound.py from",
+        "; Rail Gunner's sound data for %s: made by %s from" % (machine, made_by),
         "; \"Punch Your Way Through\" by northivanastan (CC0 1.0) and from the X16",
-        "; version's sound effects.  src/mega65/audio_platform.p8 plays it.  A pitch is",
+        "; version's sound effects.  %s plays it.  A pitch is" % player,
         "; what a SID voice's frequency register takes, a volume 0 to 15.",
         "",
         "sounddata {",
@@ -141,10 +148,10 @@ def main():
         "}",
         "",
     ]
-    OUT.parent.mkdir(exist_ok=True)
-    OUT.write_text("\n".join(lines))
+    out.parent.mkdir(exist_ok=True)
+    out.write_text("\n".join(lines))
     print("%s: %d bars, %d patterns, %d effects, %d bytes" % (
-        OUT.relative_to(ROOT), bars, len(patterns), len(made),
+        out.relative_to(ROOT), bars, len(patterns), len(made),
         2 * len(pitches) + 32 + 36 + 4 * bars + 16 * len(patterns) + 4 * len(made) + len(frames)))
 
 

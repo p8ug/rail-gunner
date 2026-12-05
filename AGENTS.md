@@ -29,14 +29,16 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
   Three more versions are being made: for the NES with the MMC1
   (`-target nesmmc1`), for the SNES (`-target snes`) and for the Sega
   Genesis (`-target genesis`).  See "The NES version", "The SNES version"
-  and "The Genesis version" below. For MEGA65, follow the pinned library setup in [BUILD.md](BUILD.md#mega65).
-- Use upstream p8p8 0.9.1 (`p8c`) and 64tass for all five versions and
+  and "The Genesis version" below. For MEGA65, see [BUILD.md](BUILD.md#mega65).
+- Use upstream p8p8 0.10.0 (`p8c`) and 64tass for all the versions and
   for releases: it is what CI downloads (`tools/ci/build.sh`).  The X16
   and the GameTank version build with 0.7.0 too; the NES and the SNES
   version need 0.8.0, the Genesis version 0.9.1 (0.9.0 makes a Genesis
   program that shows nothing on a console or a MiSTer).  Release 1.2.0 was
   built with 0.8.0, which makes the same X16 program as 0.9.0; 0.9.1 makes
-  a different one (faster 6502 code).  The bundled p8p8 0.9.1
+  a different one (faster 6502 code); the MEGA65 version needs 0.10.0,
+  which makes the same programs as 0.9.1 for all but the GameTank (its
+  bank switch is faster).  The bundled p8p8 0.10.0
   (`tools/linux/p8p8`, `tools/windows/p8p8`, its source in `tools/source`)
   is for the offline X16 build, `build.sh` and `build.cmd`; CI checks that
   it makes the same X16 program as the p8p8 that CI downloads, so a move

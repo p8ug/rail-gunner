@@ -1,0 +1,56 @@
+-- a C64 (x64sc)
+title page: a13d4fbc
+high scores page, empty: 30ca0871
+help page: a4c768f6
+back on the title page: yes
+mode changed: yes
+mode wraps around: yes
+starting wave changed: yes
+SELECT does not leave the title page: yes
+demo starts: yes
+demo ends at a button: yes
+classic, wave 1: plays yes, scores yes, at least 90% of full speed yes, a C128: no
+classic, wave 12: plays yes, scores yes, at least 55% of full speed yes, a C128: no
+classic, wave 20: plays yes, scores yes, at least 55% of full speed yes, a C128: no
+Conway Life, wave 20: plays yes, scores yes, at least 55% of full speed yes, a C128: no
+HighLife, wave 20: plays yes, scores yes, at least 50% of full speed yes, a C128: no
+rule 30, wave 20: plays yes, scores yes, at least 65% of full speed yes, a C128: no
+rule 110, wave 20: plays yes, scores yes, at least 65% of full speed yes, a C128: no
+START pauses and resumes: yes
+SELECT returns to the title page: yes
+the game ends: yes
+results page: 7f619fac
+score in the table: yes
+saved: yes
+score still there after a restart: yes
+both scores after a restart, the higher first: yes
+a battery that was never saved to is an empty table: yes
+and is saved to: yes
+-- a C128 in C64 mode (x128 -go64)
+title page: a13d4fbc
+high scores page, empty: 30ca0871
+help page: a4c768f6
+back on the title page: yes
+mode changed: yes
+mode wraps around: yes
+starting wave changed: yes
+SELECT does not leave the title page: yes
+demo starts: yes
+demo ends at a button: yes
+classic, wave 1: plays yes, scores yes, at least 95% of full speed yes, a C128: yes
+classic, wave 12: plays yes, scores yes, at least 75% of full speed yes, a C128: yes
+classic, wave 20: plays yes, scores yes, at least 65% of full speed yes, a C128: yes
+Conway Life, wave 20: plays yes, scores yes, at least 65% of full speed yes, a C128: yes
+HighLife, wave 20: plays yes, scores yes, at least 65% of full speed yes, a C128: yes
+rule 30, wave 20: plays yes, scores yes, at least 85% of full speed yes, a C128: yes
+rule 110, wave 20: plays yes, scores yes, at least 85% of full speed yes, a C128: yes
+START pauses and resumes: yes
+SELECT returns to the title page: yes
+the game ends: yes
+results page: 7f619fac
+score in the table: yes
+saved: yes
+score still there after a restart: yes
+both scores after a restart, the higher first: yes
+a battery that was never saved to is an empty table: yes
+and is saved to: yes
