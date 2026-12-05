@@ -1,6 +1,6 @@
 # Build Rail Gunner
 
-Extract the entire ZIP. The build uses the included p8p8 0.9.1 compiler, standard library, and 64tass 1.60.3243 assembler. The normal build works offline and needs only the host OS and its standard runtime.
+Extract the entire ZIP. The build uses the included p8p8 0.10.0 compiler, standard library, and 64tass 1.60.3243 assembler. The normal build works offline and needs only the host OS and its standard runtime.
 
 | Host | From a terminal in the extracted directory |
 |---|---|
@@ -13,7 +13,7 @@ The archive includes the released binary as `RAILGUN-1.0-REFERENCE.PRG`, with SH
 
 ## GameTank
 
-`make` builds both versions with the `p8c` on the path: `build/cx16/rail_gunner.prg` and `build/gametank/rail_gunner.gtr`, the image of the 2 MB cartridge. Install [upstream p8p8 0.9.1](https://github.com/gillham/p8p8/releases/tag/v0.9.1), which also builds the NES, the SNES and the Genesis version (0.7.0 builds these two, 0.8.0 all but the Genesis version), and put its `bin` directory and 64tass on the path. `make run` starts the image in [GameTankEmulator](https://github.com/clydeshaffer/GameTankEmulator). Draft and stable releases include both GameTank images as separate downloads and in the runtime ZIP; releases after 1.1.0 also include the NES and the SNES image.
+`make` builds both versions with the `p8c` on the path: `build/cx16/rail_gunner.prg` and `build/gametank/rail_gunner.gtr`, the image of the 2 MB cartridge. Install [upstream p8p8 0.10.0](https://github.com/gillham/p8p8/releases/tag/v0.10.0), which also builds the NES, the SNES, the Genesis, the MEGA65 and the C64 version (0.7.0 builds these two, 0.8.0 all but the Genesis, the MEGA65 and the C64 version, 0.9.1 all but the MEGA65 version), and put its `bin` directory and 64tass on the path. `make run` starts the image in [GameTankEmulator](https://github.com/clydeshaffer/GameTankEmulator). Draft and stable releases include both GameTank images as separate downloads and in the runtime ZIP; releases after 1.1.0 also include the NES and the SNES image.
 
 The p8p8 has to be one whose GameTank startup code makes the pins outputs that change the cartridge's bank (`startup.asm` sets `VIA1DDRA`; in p8p8 since 27 November 2026). With an older one the image runs in GameTankEmulator and stops on a black screen after the logo on a console; `make test` fails with it too, on every line.
 
@@ -121,14 +121,10 @@ The speed of a game varies by several points with what happens in it: `--step 11
 
 ## MEGA65
 
-The release builds the MEGA65 port using p8p8 0.9.1 and [p8p8-lib commit `96ab0ca`](https://github.com/gillham/p8p8-lib/tree/96ab0cac438dd45456ab84e94cc3623499b94886). This library provides `mega65_tiles.seen()` and `mega65_audio.release()`. The other targets use the 0.9.1 release library.
-
-From the source checkout on Linux, place 64tass on PATH and run:
+The MEGA65 version needs p8p8 0.10.0 or later, whose library has `mega65_tiles.seen()` and `mega65_audio.release()`. From the source checkout on Linux, with the bundled compiler:
 
 ```sh
-git clone https://github.com/gillham/p8p8-lib.git build/mega65-lib
-git -C build/mega65-lib checkout --detach 96ab0cac438dd45456ab84e94cc3623499b94886
-PATH="$PWD/tools/linux/64tass:$PATH" make PCC="$PWD/tools/linux/p8p8/bin/p8c -lib $PWD/build/mega65-lib" mega65
+PATH="$PWD/tools/linux/64tass:$PATH" make PCC="$PWD/tools/linux/p8p8/bin/p8c" mega65
 ```
 
 The resulting file is `build/mega65/railgunner.prg`. CI requires it for every release. [MEGA65 player guide](docs/MEGA65-Version.md)

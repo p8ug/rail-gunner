@@ -6,7 +6,7 @@
 The NES version uses nes.on_vblank and nes.save, the SNES version the snes
 target with snes.map_changed, snes.font and the snessave module: all of
 them p8p8 has from 0.8.0 on.  The MEGA65 version needs mega65_tiles.seen(),
-which shows 30 rows, and mega65_audio.release() (both newer than p8p8 0.9.1).  A build between releases has the number of
+which shows 30 rows, and mega65_audio.release() (both from p8p8 0.10.0 on).  A build between releases has the number of
 the one before, so this looks in the library that p8c
 names, or that its -lib argument does.  It fails with a line that says what
 is missing; `make nes`, `make snes` and `make mega65` run it first, and CI asks it whether

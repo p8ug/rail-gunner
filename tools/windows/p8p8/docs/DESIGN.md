@@ -255,6 +255,44 @@ so that assembly can use one as a pointer: `irgen.zeropage_registers` gives
 `virtual_registers_zp` before anything is declared, and those 32 bytes are
 not given to variables.
 
+### A walking pointer for `p[i]`
+
+`p[i]` with a word `i` is a 16-bit addition on the 6502, every time.  In a
+`for` loop over `i` the IR generator (`irgen.walker_wanted`, for the 6502
+family only) keeps the element's address in a hidden variable of the
+subroutine instead (`p8w_0`, `p8w_1` for a loop inside such a loop): `p +
+from` before the loop, one step further where the loop takes its next value,
+and each `p[i]` in the body is what that variable points at.  The variable
+asks for the zero page like one with `@zp`, where a pointer is followed as
+it is; outside it the loop is about three cycles a round slower than
+without.
+
+The address is the same number as `p + i` as long as nothing but the loop
+changes `i` and nothing changes `p`.  The loop gets the pointer only where
+that is certain:
+
+- `i` is a `uword` variable or parameter and `p` a pointer or `uword` one,
+  neither memory mapped, and the element is not a struct;
+- nothing in the body assigns to `i` or `p` (`=`, the operators with `=`,
+  `++`, `--`, `swap`, another `for`, several values of a call, `&`), and
+  neither is declared there (a declaration gives its value every round);
+- the body calls nothing but builtin functions that only compute a value
+  (`lsb`, `msb`, `abs`, `min`, `peek` ...) and holds no assembly, label,
+  `goto`, `defer` or subroutine, nor a `return` in a program that has a
+  `defer` (the deferred statements run at the `return`): no other code runs
+  that could assign;
+- nowhere in the program is the address of `i` or of `p` taken, and no
+  assembly names them outside a comment (`typer.address_known`): no pointer
+  that the body writes through was made from where they are.
+
+A write through a pointer can then only reach `i` or `p` by leaving the
+memory it was given, which no compiler here promises anything about (the
+reference compiler makes a variable that is never written a constant by the
+same reasoning).  With a byte for `i` the 6502 has Y for the index, and the
+other processors have index registers or were not measured: they get no
+walking pointer.  `tests/programs/walkptr.p8` has every shape of loop that
+gets one and the ones that must not.
+
 ### The order of the blocks
 
 `main` is first, then the blocks without an address in the order the program
@@ -848,7 +886,8 @@ window and calls the support code only when it is not (20,000 calls: 150
 jiffies; 398 through the general routine; 76 for a plain call).
 
 The MEGA65 has the same arrangement with its own memory: the overlays are
-kept from `overlay_store` on ($40000, bank 4) and the DMA controller copies
+kept from `overlay_store` on ($8000000, the attic RAM; $40000, bank 4, works
+the same for a machine without it) and the DMA controller copies
 one into the window at $a000-$bfff (`overlay_dma.asm`).  Nothing is banked
 or mapped, so the ROM stays where it is.
 
@@ -920,7 +959,9 @@ values and the strings that follow in the assembly stay with the program.
 A `.cerror` at the end refuses a block that lies where the program is.
 
 Not there: an overlay of more than the window, code of the library in an
-overlay, overlays in an IR file (`-ir` does not write the directive).
+overlay, overlays in an IR file (`-ir` does not write the directive).  (All
+of the above is the 6502 generator's; the Z80's overlays are described
+with the Z80, below.)
 Assembly in an overlay block that calls another overlay by its label is not
 seen by the compiler.  `make overlaycheck` runs programs in x64sc and x128
 with an REU, in xmega65 (as 45GS02 and as 6502 code), and three programs in x16emu, as
@@ -987,6 +1028,104 @@ with `tests/z80/trs80gp.properties`, a variant of the target whose console
 also writes to the printer and whose end tells the emulator to stop, and
 run in trs80gp by `tests/trs80run.sh`, which prints the emulator's printer
 file.  65 the same, none different.
+
+`zxspectrum` is the ZX Spectrum.  The program is a tape file
+(`output_format = tap`, `main.tap_file`): a BASIC program of one line,
+`10 CLEAR 32767: LOAD "" CODE: RANDOMIZE USR 32768`, and the machine code,
+which is at $8000, above the memory that the picture chip slows down.  It
+runs on BASIC's stack with the ROM's interrupt going on, so the keys
+(`LAST_K`) and the clock (`FRAMES`: fifty a second, which `sys.wait` and
+`sys.ticks` make 60ths of) are the ROM's, and it returns to BASIC with the
+registers the ROM wants (IY, HL'): the code generator uses neither.  The
+ROM's printing is not used: it has 22 lines and asks "scroll?".  The
+target file's console routine draws the font's characters into the
+picture's memory, 32 by 24, with the cell's colours, and moves the screen
+up itself; the routines are in `machine_cells` under labels that the
+target's `textio` and `zx` modules call from `%asm` (`p8con_draw`,
+`p8con_cell`, `p8con_attr`).  `txt.getchr` finds the character whose
+picture is in a cell.  A program with floats is linked by zcc for `+zx`,
+which makes the tape file itself; BASIC's stack pointer is then taken in
+zcc's init section.  `make zxcmp` is `make z80cmp` for this target: the
+programs are built with `tests/z80/zxmame.properties`, a variant whose
+console also writes to a port that nothing answers to and whose end writes
+to another, and run in MAME's `spectrum` by `tests/zxrun.sh`: a script
+(`tests/zxrun.lua`) types `LOAD ""`, starts the tape and writes what comes
+to the port to a file, so the BASIC line and the tape file are part of
+every run.  78 the same, none different.  `make zxscreen` reads back what
+the screen routines drew.  MAME needs the Spectrum's ROM, which is not
+part of the repository (`ZX_ROMS`).
+
+`zxspectrum128` is the same machine with more memory (the 128, the +2 and
+the +3), made from `zxspectrum` by `base`: the program at $6000 with a stack
+of its own (BASIC's, below the program, has some 700 bytes left there), and
+overlays.  The two targets' `textio` and `zx` are one file each in the Z80
+machines' library (`shared_zx_textio.p8`, `shared_zx.p8`).
+
+**Overlays on the Z80** (`genz80`, "overlays") are done differently from the
+6502's.  `overlay_prepare` gives every subroutine its overlay as there.  An
+overlay is a section of the one assembly file, `p8ov_N`, with the window's
+address as its `org`: z80asm writes such a section as a file of its own
+(`name_p8ov_N.bin`), so the assembler runs once.  The main program is the
+section `code_user`, which has no address of its own and so follows the
+first lines in the main file.  While the code is written nothing knows
+about overlays but `section()`, which names the section of each subroutine
+and block.  When all the text is there, `overlay_finish` goes over it line
+by line and looks every name up among the overlays' subroutines (the name
+itself and `p8e` + name, the way in with arguments in registers): where it
+is not being defined and is not the target of a `call`, `jp` or `jr` in
+the same overlay, it gets `p8t` in front, the name of a stub.  So a call
+from outside, an address taken, an array of addresses and assembly of the
+library or the program are all the same case.  The stubs that something
+named are written before the variables: `call p8ov_call`, the overlay's
+bank, the subroutine's address.  `p8ov_call` is the target's
+(`overlay_call`): it takes its two operands from behind the call, brings
+the bank to $c000 when it is not there, calls, and puts back the bank that
+was there, keeping A, HL, DE and the flags both ways (BC is free at a
+call).  The address it calls is written into its own `call` instruction;
+a second call comes only after the first has used it.  A call out of an
+overlay is a plain call.  That is also why `%option overlay_data` needs
+nothing but placement here: `overlay_data_homes` (as gen6502's) gives the
+strings and arrays of such a block, and the string literals that only its
+code names, their overlay in `v.home`; `overlay_data` writes their values
+in the overlay's section after the code, and `variables` leaves them out.
+Whatever the block calls finds the overlay still in the window.  The bank that is chosen is read from the ROM's
+copy of the port ($5b5c), which is also what a program's own choice of a
+bank writes, so the two agree without a variable.
+
+The target's `overlay_load` lines come after its first instructions: they
+test for the banks (a byte written to bank 1 must not show in bank 0) and
+load each overlay of `p8ov_table` (bank, length) with the ROM's LD_BYTES.
+`tap_file` puts the overlays' files after the program as blocks without
+headers, in the table's order.  `overlay_banks` maps overlays 1 to 5 to
+banks 1, 3, 4, 6 and 7, so that a source with `%overlay 2` builds here as
+anywhere (bank 2 is the memory at $8000).  A program with floats is linked
+by zcc, where the overlays are sections with an address just the same; the
+target's `zcc_platform` has no `-create-app`, so p8c makes the tape, and
+bounds the C library's heap below $c000.  `z80_memory` in `main.p8` reads
+the assembler's map: the main program with its variables must end below
+the window and an overlay must fit, and `-meminfo` prints the numbers.
+The Model 4 (`trs80m4`) is the second machine, with the same generator and
+other lines in its target file.  Its two banks come to $8000 by the DOS's
+`@BANK`, which wants the stack below $8000 and keeps the DOS working while
+a bank is there (it brings bank 0 back itself for device and disk work and
+for interrupt tasks); so `p8ov_call` is two supervisor calls around the
+call, with the bank that is there in a byte of its own, `p8ov_now`.  The
+overlays are files (`overlay_files`: `overlay_cmd_files` in `main.p8`
+writes each as load records at $8000), because a command file is loaded
+into one 64 KB and cannot hold more than fits there: `overlay_load`
+reserves each bank, brings it in and has the DOS's `@LOAD` fill it from
+`NAME/OVn` (`p8ov_name` is the program's name); `overlay_exit` gives the
+banks back.  `overlay_zcc_platform` and `overlay_zcc_init` link a program
+with floats with its stack inside the program.  The target's `ticks`
+routine looks at the DOS's copy of port $84: with an overlay's bank in, it
+goes through bank 0, where the count is.  `make m4overlay` runs programs
+from a disk in trs80gp, which `tests/m4disk.sh` fills through the
+emulator's `IMPORT2`.
+
+`make zxoverlay` runs the six programs of `make overlaycheck` and two of
+its own (`tests/zxoverlay`: recursion from one overlay into another,
+pointers, results of every size, a bank of data, floats) on MAME's +2,
+loaded from their tapes.
 
 For the front end and the IR a Z80 machine follows llvm16's rules
 (`importer.family`): 16-bit addresses, register numbers used again in

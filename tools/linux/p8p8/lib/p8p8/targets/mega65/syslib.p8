@@ -14,7 +14,7 @@ cbm {
         &ubyte  SFDX            = $cb       ; current key pressed (matrix value) (updated by IRQ)
         &ubyte  SHFLAG          = $028d     ; various modifier key status (updated by IRQ)
 
-        &ubyte  COLOR           = $0286     ; cursor color
+        &ubyte  COLOR           = $f1       ; cursor color (and the attributes in its upper bits)
         &ubyte  HIBASE          = $0288     ; screen base address / 256 (hi-byte of screen memory address)
 
         &uword  IERROR          = $0300
@@ -52,7 +52,8 @@ cbm {
 
         ; the default addresses for the character screen chars and colors
         const  uword  Screen    = $0800     ; to have this as an array[40*25] the compiler would have to support array size > 255
-        const  uword  Colors    = $d800     ; to have this as an array[40*25] the compiler would have to support array size > 255
+        const  uword  Colors    = $d800     ; the first 1000 cells' colours; 2000 while bit 0 of $d030 is set (the CIAs are then hidden)
+                                            ; (all of the colour RAM is at $ff80000: txt.color_address(), txt.setclr())
 
 
 ; ---- CBM ROM kernal routines (C64 addresses) ----
@@ -625,6 +626,30 @@ mega65 {
 
 ; ---- end of VIC-IV / MEGA65 registers ----
 
+; ---- the DMA controller ----
+        &ubyte  DMA_ADDRLSBTRIG = $D700     ; low byte of the list's address; writing it starts a job in the old form
+        &ubyte  DMA_ADDRMSB     = $D701
+        &ubyte  DMA_ADDRBANK    = $D702
+        &ubyte  DMA_EN018B      = $D703
+        &ubyte  DMA_ADDRMB      = $D704     ; the megabyte of the list's address
+        &ubyte  DMA_ETRIG       = $D705     ; low byte of the list's address; writing it starts a job with options
+        &ubyte  DMA_ETRIGMAPD   = $D706
+; ---- arithmetic ----
+        &ubyte  MATHBUSY        = $D70F     ; bit 7: the divider is working, bit 6: the multiplier
+        &long   DIVOUT_FRAC     = $D768     ; MULTINA / MULTINB: the fraction
+        &long   DIVOUT          = $D76C     ; ... and the whole part
+        &long   MULTINA         = $D770
+        &long   MULTINB         = $D774
+        &long   MULTOUT         = $D778     ; MULTINA * MULTINB, the low 32 of 64 bits
+        &long   MULTOUT_HI      = $D77C
+        &ubyte  RANDOM          = $D7EF     ; a random number
+        &ubyte  FRAMECOUNT      = $D7FA     ; counts the frames the picture chip has shown
+; ---- sample playback: four channels of 16 registers each ----
+        &ubyte  AUDEN           = $D711     ; bit 7: the channels on
+        const uword AUDIO_CHANNEL0 = $D720  ; (channel n is at AUDIO_CHANNEL0 + 16*n)
+; ---- the hypervisor ----
+        &ubyte  HTRAP00         = $D640     ; a call: the function in A, then sta here and a clv after it
+
 ; move to C65?
 ; ---- F011 Floppy registers ----
         &ubyte  FLPREG0         = $D080
@@ -900,6 +925,100 @@ _jmpfar_vec .word ?
         @(get_sprite_addr_ptrs() + sprite_num) = lsb(sprite_data_address / 64)
     }
 
+    ; ---- the frame ----
+
+    uword @shared frames            ; counted by the frame interrupt, once on_vblank() was called
+    uword @shared vblank_routine
+
+    sub on_vblank(uword routine) {
+        ; -- from now on the routine (a subroutine without arguments; 0 for none) runs at
+        ;    the end of every frame, and frames counts them.  The KERNAL's own routine
+        ;    (clock, keyboard) goes on after it.  The routine runs inside the interrupt:
+        ;    keep it short, and let it leave cx16.r0 - r15 as they were.
+        vblank_routine = routine
+        sys.set_irq(&p8_vblank)
+    }
+
+    sub p8_vblank() -> bool {
+        if c64.VICIRQ & 1 != 0 {
+            frames++
+            if vblank_routine != 0
+                void call(vblank_routine)
+        }
+        return true
+    }
+
+    sub unlock() {
+        ; -- the MEGA65's own registers (from $d040 on) are switched on again: the
+        ;    KERNAL's disk routines may leave them off
+        KEY = $47
+        KEY = $53
+    }
+
+    sub wait_frame() {
+        ; -- wait until the picture chip has finished the frame it is showing
+        ;    (needs no interrupt: the chip's own count of frames)
+        ubyte now = FRAMECOUNT
+        while now == FRAMECOUNT {
+        }
+    }
+
+    ubyte pace_last                 ; the chip's frame count at the last await_
+    ubyte pace_fraction             ; fifths of a sixtieth left over (50 frames a second)
+
+    sub await_frame() -> ubyte {
+        ; -- the game loop's wait: until the frame is over in which the last call
+        ;    returned (at once, when the work since then took longer than a frame).
+        ;    Returns how many frames that was: 1 when the game keeps up.
+        while FRAMECOUNT == pace_last {
+        }
+        ubyte now = FRAMECOUNT
+        ubyte passed = now - pace_last
+        pace_last = now
+        return passed
+    }
+
+    sub await_ticks() -> ubyte {
+        ; -- the same wait, returning the time that passed in sixtieths of a second
+        ;    whatever the machine's frame rate is: a game that moves things once for
+        ;    every tick runs at one speed on PAL and on NTSC.  (At 50 frames a second
+        ;    every fifth frame gives one tick more.)
+        ubyte ticks = await_frame()
+        if not is_ntsc() {
+            pace_fraction += ticks
+            while pace_fraction >= 5 {
+                pace_fraction -= 5
+                ticks++
+            }
+        }
+        return ticks
+    }
+
+    sub frame_rate() -> ubyte {
+        ; -- frames a second: 50 or 60
+        if is_ntsc()
+            return 60
+        return 50
+    }
+
+    sub wait_frames(ubyte count) {
+        repeat count
+            wait_frame()
+    }
+
+    sub is_ntsc() -> bool {
+        ; -- 60 frames a second (true) or 50
+        return RASLINE0 & $80 != 0
+    }
+
+    sub screen_off() {
+        c64.SCROLY &= %11101111
+    }
+
+    sub screen_on() {
+        c64.SCROLY |= %00010000
+    }
+
     ;
     ; return current processor clock speed
     ; returns 1/3/40 (TODO: support 2MHz C128 mode)
@@ -1012,71 +1131,106 @@ save_SCRATCH_ZPWORD2	.word  ?
         }}
     }
 
+; The MEGA65's KERNAL comes to the vector at $0314 with A, X, Y, Z and B on the stack
+; (in that order) and the base page 0, and its own routine is driven by the picture
+; chip's raster interrupt at line 255, not by a timer.  A handler here returns true to
+; have the KERNAL's routine run after it (clock, keyboard, cursor) and false to leave.
+
 asmsub  set_irq(uword handler @AY) clobbers(A)  {
+    ; -- the handler runs at every interrupt, before the KERNAL's routine or in its place
 	%asm {{
 	    php
 	    sei
-        sta  _vector
-        sty  _vector+1
-		lda  #<_irq_handler
+        sta  sys.p8_irq_enter._vector
+        sty  sys.p8_irq_enter._vector+1
+		lda  #<sys.p8_irq_enter
 		sta  cbm.CINV
-		lda  #>_irq_handler
+		lda  #>sys.p8_irq_enter
 		sta  cbm.CINV+1
 		plp
 		rts
-_irq_handler
-        jsr  sys.save_prog8_internals
-        cld
+    }}
+}
 
+asmsub  p8_irq_enter() {
+    ; (what the interrupt vector points at while a handler of the program's is set)
+    %asm {{
+        .cpu "45gs02"
+        cld
+        ldz  #0                     ; (compiled code counts on it)
+        lda  c65.CRAM2K
+        sta  _cram2k
+        lda  #%00000001
+        trb  c65.CRAM2K             ; the CIAs, not the colour RAM, at $dc00
+        jsr  sys.save_prog8_internals
+        ldx  #7
+-       lda  $d770,x                ; what the interrupted code has in the multiplier and divider
+        sta  _math,x
+        dex
+        bpl  -
         jsr  _run_custom
         pha
-		jsr  sys.restore_prog8_internals
-		pla
-		beq  +
-		jmp  cbm.IRQDFRT		; continue with normal kernal irq routine
-+		lda  #$ff
-;		sta  c64.VICIRQ			; acknowledge raster irq
-;		lda  c64.CIA1ICR		; acknowledge CIA1 interrupt
-		pla
-		tay
-		pla
-		tax
-		pla
-		rti
+        ldx  #7
+-       lda  _math,x
+        sta  $d770,x
+        dex
+        bpl  -
+        jsr  sys.restore_prog8_internals
+        lda  _cram2k
+        sta  c65.CRAM2K
+        pla
+        beq  +
+        jmp  (p8_sys_startup.cleanup_at_exit.orig_irq)   ; the KERNAL's routine, which says so to the chips itself
++       lda  c64.VICIRQ
+        sta  c64.VICIRQ             ; the raster interrupt is seen to
+        lda  c64.CIA1ICR            ; and the first CIA's
+        pla
+        tab
+        plz
+        ply
+        plx
+        pla
+        rti
+        .cpu "default"      ; (back to the CPU the program is assembled for)
 
 _run_custom
 		jmp  (_vector)
 		.section BSS
 _vector	.word ?
+_cram2k .byte ?
+_math   .fill 8
 		.send BSS
         ; !notreached!
     }}
 }
 
 asmsub  restore_irq() clobbers(A) {
+    ; -- the KERNAL's interrupt alone again, at its own raster line
 	%asm {{
 	    php
 		sei
-		lda  #<cbm.IRQDFRT
+		lda  p8_sys_startup.cleanup_at_exit.orig_irq
 		sta  cbm.CINV
-		lda  #>cbm.IRQDFRT
+		lda  p8_sys_startup.cleanup_at_exit.orig_irq+1
 		sta  cbm.CINV+1
-		lda  #0
-		sta  c64.IREQMASK	; disable raster irq
-		lda  #%10000001
-		sta  c64.CIA1ICR	; restore CIA1 irq
-		cli
+		lda  #$ff
+		ldy  #0
+		jsr  sys.set_rasterline
+		lda  #%00000001
+		sta  c64.IREQMASK	; the raster interrupt is the KERNAL's own
 		plp
 		rts
 	}}
 }
 
 asmsub  set_rasterirq(uword handler @AY, uword rasterpos @R0) clobbers(A) {
+    ; -- the handler runs when the picture reaches the raster line.  (The KERNAL's routine
+    ;    is driven by the same interrupt: a handler that returns true has it run at that line.)
 	%asm {{
 	    php
 	    sei
-        sta  user_vector
-        sty  user_vector+1
+        sta  sys.p8_irq_enter._vector
+        sty  sys.p8_irq_enter._vector+1
 
 		lda  #%01111111
 		sta  c64.CIA1ICR    ; "switch off" interrupts signals from cia-1
@@ -1089,39 +1243,12 @@ asmsub  set_rasterirq(uword handler @AY, uword rasterpos @R0) clobbers(A) {
  		lda  #%00000001
 		sta  c64.IREQMASK   ; enable raster interrupt signals from vic
 
-        lda  #<_raster_irq_handler
+        lda  #<sys.p8_irq_enter
         sta  cbm.CINV
-        lda  #>_raster_irq_handler
+        lda  #>sys.p8_irq_enter
         sta  cbm.CINV+1
         plp
         rts
-
-_raster_irq_handler
-		jsr  sys.save_prog8_internals
-		cld
-
-        jsr  _run_custom
-        pha
-        jsr  sys.restore_prog8_internals
-        lda  #$ff
-        sta  c64.VICIRQ			; acknowledge raster irq
-        pla
-        beq  +
-		jmp  cbm.IRQDFRT                ; continue with kernal irq routine
-+		pla
-		tay
-		pla
-		tax
-		pla
-		rti
-
-_run_custom
-		jmp  (user_vector)
-		.section BSS
-user_vector	.word ?
-		.send BSS
-
-		; !notreached!
 	}}
 }
 
@@ -1132,8 +1259,8 @@ user_vector	.word ?
         %asm {{
             php
             sei
-            sta  sys.set_rasterirq.user_vector
-            sty  sys.set_rasterirq.user_vector+1
+            sta  sys.p8_irq_enter._vector
+            sty  sys.p8_irq_enter._vector+1
             lda  cx16.r0L
             ldy  cx16.r0H
             jsr  sys.set_rasterline
@@ -1903,9 +2030,22 @@ asmsub  init_system()  {
         sta  $d02f
         ; end of MAP sequence allowing interrupts again
         eom
-        ; ensure 40MHz
-        ;lda #65
-        ;sta $00
+        ; 40 MHz, by the two bits BASIC 65's SPEED uses (not by $00, which would leave
+        ; mega65.speed() without effect); what they were comes back at the end
+        lda  $d031
+        and  #%01000000
+        sta  p8_sys_startup.cleanup_at_exit.orig_fast
+        lda  $d054
+        and  #%01000000
+        sta  p8_sys_startup.cleanup_at_exit.orig_vfast
+        lda  #%01000000
+        tsb  $d031
+        tsb  $d054
+        ; the KERNAL's interrupt routine, for sys.set_irq and the others to go on to
+        lda  cbm.CINV
+        sta  p8_sys_startup.cleanup_at_exit.orig_irq
+        lda  cbm.CINV+1
+        sta  p8_sys_startup.cleanup_at_exit.orig_irq+1
         ; Use base page $16
         ;lda #$16
         ;tab
@@ -1922,6 +2062,7 @@ asmsub  init_system()  {
         ora #%00100000  ; disable function key macros
         clc
         jsr mega65.SYSFLAGS
+        ldz  #0             ; (the MAP above left its argument in Z)
         .cpu "default"      ; (back to the CPU the program is assembled for)
         rts
     }}
@@ -1940,6 +2081,28 @@ asmsub  cleanup_at_exit() {
     ; executed when the main subroutine does rts
     %asm {{
         .cpu "45gs02"
+        ; the KERNAL's interrupt alone again, as it was when the program started
+        php
+        sei
+        lda  p8_sys_startup.cleanup_at_exit.orig_irq
+        sta  cbm.CINV
+        lda  p8_sys_startup.cleanup_at_exit.orig_irq+1
+        sta  cbm.CINV+1
+        lda  #$ff
+        sta  c64.RASTER
+        lda  #%10000000
+        trb  c64.SCROLY
+        lda  #%00000001
+        sta  c64.IREQMASK
+        plp
+        ; the speed the program was started at
+        lda  #%01000000
+        trb  $d031
+        trb  $d054
+        lda  p8_sys_startup.cleanup_at_exit.orig_fast
+        tsb  $d031
+        lda  p8_sys_startup.cleanup_at_exit.orig_vfast
+        tsb  $d054
         ; restore system flags
         lda mega65.restore_sysflags
         clc
@@ -1953,6 +2116,7 @@ asmsub  cleanup_at_exit() {
         lda  _exitcode
         ldx  _exitcodeX
         ldy  _exitcodeY
+        ldz  #0             ; BASIC wants it so
         .cpu "default"      ; (back to the CPU the program is assembled for)
         rts
 
@@ -1962,6 +2126,11 @@ _exitcode   .byte ?
 _exitcodeX  .byte ?
 _exitcodeY  .byte ?
         .send BSS
+        .section BSS_NOCLEAR
+orig_irq    .word ?
+orig_fast   .byte ?
+orig_vfast  .byte ?
+        .send BSS_NOCLEAR
 
         ; !notreached!
     }}
