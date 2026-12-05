@@ -1,6 +1,8 @@
-Rail Gunner 1.4.0 adds Gillham’s MEGA65 port. It has a 40 × 30 grid, joystick and keyboard controls, and music and effects arranged for the MEGA65’s four SIDs. The author verified the title screen and attract demo in Xemu in NTSC mode. Physical MEGA65 testing and score save and reload verification are pending.
+Rail Gunner 1.5.0 introduces an editable terminal edition for App::AnteREPL 0.03. The numbered Perl listing includes all five modes, rail attacks, pods and wave progression. Classic formations and weapon options are simplified for the terminal edition.
 
 ## Downloads
+
+- **rail-gunner.bperl** loads with `LOAD rail-gunner.bperl` and `RUN` in AnteREPL 0.03.
 
 - **RAILGUN.PRG** is the Commander X16 game for a 65C02 at 8 MHz with 512 KB.
 - **rail_gunner.gtr** is the 2 MB GameTank cartridge image for GameTankEmulator.
@@ -9,7 +11,7 @@ Rail Gunner 1.4.0 adds Gillham’s MEGA65 port. It has a 40 × 30 grid, joystick
 - **rail_gunner.sfc** is the SNES game: a 32 KB LoROM cartridge with battery-backed memory.
 - **rail_gunner.gen** is the 128 KiB Sega Genesis cartridge image with battery-backed saves.
 - **railgunner.prg** is the MEGA65 build. [MEGA65 player guide](https://github.com/p8ug/rail-gunner/blob/v1.4.0/docs/MEGA65-Version.md)
-- The runtime ZIP contains all six platforms' binaries and the player and build guides. The build ZIP contains the source and the offline X16 tools. The GameTank build uses upstream p8p8 with the GameTank target.
+- The runtime ZIP contains all six native platforms' binaries and the AnteREPL listing and the player and build guides. The build ZIP contains the source and the offline X16 tools. The GameTank build uses upstream p8p8 with the GameTank target.
 - **SHA256SUMS** lists the hashes of all downloads.
 
 [Player guide](https://github.com/p8ug/rail-gunner/wiki/Player-Guide) · [Developer guide](https://github.com/p8ug/rail-gunner/wiki/Developer-Guide)

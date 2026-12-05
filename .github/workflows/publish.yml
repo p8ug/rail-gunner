@@ -49,7 +49,13 @@ jobs:
           cp build/snes/rail_gunner.sfc assets/
           cp build/genesis/rail_gunner.gen assets/
           cp build/mega65/railgunner.prg assets/
+          if [ -f src/anterepl/rail-gunner.bperl ]; then
+            cp src/anterepl/rail-gunner.bperl assets/
+          fi
           (cd assets && zip -q "$stem.zip" RAILGUN.PRG rail_gunner.gtr rail_gunner-flash.gtr rail_gunner.nes rail_gunner.sfc rail_gunner.gen railgunner.prg)
+          if [ -f assets/rail-gunner.bperl ]; then
+            (cd assets && zip -q "$stem.zip" rail-gunner.bperl)
+          fi
           zip -q "assets/$stem.zip" README.md LICENSE BUILD.md CONTRIBUTOR.md tools/UPSTREAM.md \
             docs/NES-Version.md docs/SNES-Version.md docs/Genesis-Version.md docs/MEGA65-Version.md docs/wiki/*.md
           git archive --format=zip --prefix="$stem-Build/" --output="assets/$stem-Build.zip" HEAD
