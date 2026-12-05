@@ -33,3 +33,5 @@ The historical 1.0 sources (commit `e661603`) reproduce `RAILGUN-1.0-REFERENCE.P
 [Contributor guide](https://github.com/p8ug/rail-gunner/blob/main/CONTRIBUTOR.md) · [Agent handoff](https://github.com/p8ug/rail-gunner/blob/main/AGENTS.md) · [Replay evidence](https://github.com/p8ug/rail-gunner/blob/main/REPLAY-RESULTS.md)
 
 For MEGA65, use p8p8 0.10.0 or later ([build guide](https://github.com/p8ug/rail-gunner/blob/main/BUILD.md#mega65)). CI builds the MEGA65 PRG. Gillham checked the title and attract demo in Xemu.
+
+The Commodore 64 port is in `src/c64/` (`make c64`). The C64's text screen shows 25 of the arena's 30 rows, with the HUD in the top one, and the picture changes every other tick. On a C128 in C64 mode it runs the processor at 2 MHz while the border is drawn. `make test-c64` runs the console checks in VICE on a C64 and a C128; CI only builds it. It is not in a release yet. [C64-Version.md](https://github.com/p8ug/rail-gunner/blob/main/docs/C64-Version.md)
