@@ -127,13 +127,13 @@ The MEGA65 version needs p8p8 0.10.0 or later, whose library has `mega65_tiles.s
 PATH="$PWD/tools/linux/64tass:$PATH" make PCC="$PWD/tools/linux/p8p8/bin/p8c" mega65
 ```
 
-The resulting file is `build/mega65/railgunner65.prg` (1.4.0 released it as `railgunner.prg`, which is now the C64 version's name). CI requires it for every release. [MEGA65 player guide](docs/MEGA65-Version.md)
+The resulting file is `build/mega65/railgunner.prg`. CI requires it for every release. [MEGA65 player guide](docs/MEGA65-Version.md)
 
 ## C64
 
-`make c64` builds `build/c64/railgunner.prg`, the Commodore 64 version, with p8p8 0.9.1 or later. It is made for NTSC machines and also runs on a C128 in C64 mode, where it runs the processor at 2 MHz while the border is drawn. Releases after 1.4.0 include it as `railgunner.prg`; CI requires it for every release. `x64sc build/c64/railgunner.prg` runs it in [VICE](https://vice-emu.sourceforge.io).
+`make c64` builds `build/c64/railgunner64.prg`, the Commodore 64 version, with p8p8 0.9.1 or later. It is made for NTSC machines and also runs on a C128 in C64 mode, where it runs the processor at 2 MHz while the border is drawn. Releases after 1.5.0 include it as `railgunner64.prg`; CI requires it for every release. `x64sc build/c64/railgunner64.prg` runs it in [VICE](https://vice-emu.sourceforge.io).
 
-`make test-c64` runs the checks of the console versions in VICE, on a C64 (`x64sc`) and on a C128 in C64 mode (`x128 -go64`), without a window, and compares what it finds with `tests/expected/c64.txt`; it needs `x64sc`, `x128` and `c1541` on the path, and takes about five and a half minutes. Without VICE it only builds the program, which is what CI does. `tools/c64/c64.py` runs the program in VICE: `c64.py shot FILE.png` for a picture, `c64.py speed --wave 20` for the speed of a game (`--c128` for the C128), `c64.py run --wav FILE --sid 6581` to record the sound. [C64 player guide](docs/C64-Version.md)
+`make test-c64` first runs the game's reading of the keyboard and the joystick (`input.poll()`) in `build/keys` (`tools/c64/keys.cpp`, a 6502 with a model of CIA 1's wiring, built with the C++ compiler), with every position of the joystick and each key, and compares with `tests/expected/c64_input.txt`: VICE's monitor cannot hold a key of the keyboard's matrix, and on a C64 a held joystick selects rows of the keyboard. This part needs no VICE, so CI runs it too. Then it runs the checks of the console versions in VICE, on a C64 (`x64sc`) and on a C128 in C64 mode (`x128 -go64`), without a window, and compares what it finds with `tests/expected/c64.txt`; it needs `x64sc`, `x128` and `c1541` on the path, and takes about five and a half minutes. Without VICE it only builds the program and runs the first part, which is what CI does. `tools/c64/c64.py` runs the program in VICE: `c64.py shot FILE.png` for a picture, `c64.py speed --wave 20` for the speed of a game (`--c128` for the C128), `c64.py run --wav FILE --sid 6581` to record the sound. [C64 player guide](docs/C64-Version.md)
 
 ## Tests
 

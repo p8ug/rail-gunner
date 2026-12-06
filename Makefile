@@ -69,16 +69,16 @@
 #     MAME, tools/genesis/profile.py says where its time goes.
 #
 # mega65:
-#     build/mega65/railgunner65.prg: a version for the MEGA65, which is being
+#     build/mega65/railgunner.prg: a version for the MEGA65, which is being
 #     made: the X16's 40 by 30 cells.  It needs a p8c whose library has
 #     mega65_tiles.seen() and mega65_audio.release() (p8p8 0.10.0 or later).
-#     xmega65 -prg build/mega65/railgunner65.prg runs it.
+#     xmega65 -prg build/mega65/railgunner.prg runs it.
 #
 # c64:
-#     build/c64/railgunner.prg: a version for the Commodore 64 (NTSC), which
+#     build/c64/railgunner64.prg: a version for the Commodore 64 (NTSC), which
 #     is being made: the arena's 25 rows in the text screen, the HUD in its
 #     top row, a picture every other tick, the song and the effects on the
-#     SID.  x64sc build/c64/railgunner.prg runs it; tools/c64/c64.py runs
+#     SID.  x64sc build/c64/railgunner64.prg runs it; tools/c64/c64.py runs
 #     it in VICE and says how fast it is.
 #
 # test-nes:
@@ -141,8 +141,8 @@ GTDEBUG	= build/gametank-debug/rail_gunner.gtr
 NESROM	= build/nes/rail_gunner.nes
 SNESROM	= build/snes/rail_gunner.sfc
 GENROM	= build/genesis/rail_gunner.gen
-M65PRG	= build/mega65/railgunner65.prg
-C64PRG	= build/c64/railgunner.prg
+M65PRG	= build/mega65/railgunner.prg
+C64PRG	= build/c64/railgunner64.prg
 PROGS	= $(CX16PRG) $(GTROM)
 SRCS	= src/rail_gunner.p8
 COMMON	= $(SRCS) src/game.p8 src/scores.p8 src/controls.p8 src/life_field.p8 src/6502/game_hot.p8
@@ -201,7 +201,7 @@ mega65:	$(M65PRG)
 # The MEGA65 version: its own directory, then src/6502 (the 45GS02 runs the
 # 6502 code of the game's routines that are assembly).  It needs
 # mega65_tiles.seen() for the 30 rows (tools/check_library.py).  The program
-# is railgunner65.prg (-o; railgunner.prg is the C64's): an underscore is a
+# is railgunner.prg (-o): an underscore is a
 # left arrow in a directory listing.
 $(M65PRG): $(COMMON) $(wildcard src/mega65/*) | build/mega65
 	@python3 tools/check_library.py mega65 $(PCC)
@@ -210,7 +210,7 @@ $(M65PRG): $(COMMON) $(wildcard src/mega65/*) | build/mega65
 c64:	$(C64PRG)
 
 # The C64 version: its own directory, then src/6502.  The program is
-# railgunner.prg (-o): an underscore is a left arrow in the C64's
+# railgunner64.prg (-o; railgunner.prg is the MEGA65's): an underscore is a left arrow in the C64's
 # directory listing.
 $(C64PRG): $(COMMON) $(wildcard src/c64/*) | build/c64
 	$(PCC) $(PCCARGSC64) -o $(C64PRG) $(SRCS)
@@ -268,8 +268,14 @@ test-genesis: $(GENROM)
 	python3 tests/genesis_test.py --compare tests/expected/genesis.txt
 
 # The C64 version, in VICE (a C64 and a C128) when VICE is there.
-test-c64: $(C64PRG)
+test-c64: $(C64PRG) build/keys
+	python3 tests/c64_input_test.py --compare tests/expected/c64_input.txt
 	python3 tests/c64_test.py --compare tests/expected/c64.txt
+
+# keys: the C64 version's input.poll() against a model of CIA 1, for
+# tests/c64_input_test.py
+build/keys: tools/c64/keys.cpp tools/gametank/mos6502/mos6502.cpp | build/c64
+	$(CXX) -O2 -std=c++17 -w -o $@ tools/c64/keys.cpp tools/gametank/mos6502/mos6502.cpp
 
 #
 # end-of-file

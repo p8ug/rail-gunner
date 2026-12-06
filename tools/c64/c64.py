@@ -46,7 +46,7 @@ import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-PRG = ROOT / "build" / "c64" / "railgunner.prg"
+PRG = ROOT / "build" / "c64" / "railgunner64.prg"
 PORT = 16502                            # (not VICE's own 6502, which another VICE may have)
 TEXT_PORT = 16510                       # the text monitor's, for its profiler
 

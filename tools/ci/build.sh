@@ -61,6 +61,6 @@ sha256sum build/genesis/rail_gunner.gen
 # The MEGA65 version (mega65_tiles.seen() and mega65_audio.release() are
 # in p8p8's library from 0.10.0 on) and the C64 version.
 make PCC="$pcc" mega65 test-c64
-test -s build/mega65/railgunner65.prg
-test -s build/c64/railgunner.prg
-sha256sum build/mega65/railgunner65.prg build/c64/railgunner.prg
+test -s build/mega65/railgunner.prg
+test -s build/c64/railgunner64.prg
+sha256sum build/mega65/railgunner.prg build/c64/railgunner64.prg

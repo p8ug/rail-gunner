@@ -48,12 +48,12 @@ jobs:
           cp build/nes/rail_gunner.nes assets/
           cp build/snes/rail_gunner.sfc assets/
           cp build/genesis/rail_gunner.gen assets/
-          cp build/mega65/railgunner65.prg assets/
-          cp build/c64/railgunner.prg assets/
+          cp build/mega65/railgunner.prg assets/
+          cp build/c64/railgunner64.prg assets/
           if [ -f src/anterepl/rail-gunner.bperl ]; then
             cp src/anterepl/rail-gunner.bperl assets/
           fi
-          (cd assets && zip -q "$stem.zip" RAILGUN.PRG rail_gunner.gtr rail_gunner-flash.gtr rail_gunner.nes rail_gunner.sfc rail_gunner.gen railgunner65.prg railgunner.prg)
+          (cd assets && zip -q "$stem.zip" RAILGUN.PRG rail_gunner.gtr rail_gunner-flash.gtr rail_gunner.nes rail_gunner.sfc rail_gunner.gen railgunner.prg railgunner64.prg)
           if [ -f assets/rail-gunner.bperl ]; then
             (cd assets && zip -q "$stem.zip" rail-gunner.bperl)
           fi
