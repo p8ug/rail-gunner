@@ -131,12 +131,16 @@ ifeq ($(OS),Windows_NT)
     CP = copy
     RM = del /Q
     MD = mkdir
+    NATIVE = $(subst /,\,$(1))
+    PYTHON = py -3
     MV = cmd -c "move"
 else
     CLEAN = rm -fr build/*
     CP = cp -p
     RM = rm -f
     MD = mkdir -p
+    NATIVE = $(1)
+    PYTHON = python3
     MV = mv
 endif
 
@@ -150,6 +154,24 @@ PCCARGSM65=-srcdirs src:src/mega65:src/6502 -asmlist -target mega65
 PCCARGSC64=-srcdirs src:src/c64:src/6502 -asmlist -target c64
 PCCARGSHOST=-srcdirs src:src/host:src/68000 -target host
 
+# The host version on Windows: a program is a .exe, SDL2.dll (of the SDL2
+# that SDL2_DIR names, which p8c also needs) goes beside it, the test reads
+# the addresses from the linker's map (a Windows program has no symbols), and
+# fc compares where there is no diff.
+ifeq ($(OS),Windows_NT)
+    EXE = .exe
+    SDL2_DIR ?= C:\SDL2
+    export SDL2_DIR
+    HOSTDLL = copy /y "$(SDL2_DIR)\lib\x64\SDL2.dll" build\$(1)
+    HOSTMAP = -Xlink -Wl,-map:build/host-test/rail_gunner.map
+    HOSTDIFF = fc /b tests\expected\host.txt build\host_test.txt
+else
+    EXE =
+    HOSTDLL =
+    HOSTMAP =
+    HOSTDIFF = diff tests/expected/host.txt build/host_test.txt
+endif
+
 CX16PRG	= build/cx16/rail_gunner.prg
 GTROM	= build/gametank/rail_gunner.gtr
 GTDEBUG	= build/gametank-debug/rail_gunner.gtr
@@ -158,7 +180,7 @@ SNESROM	= build/snes/rail_gunner.sfc
 GENROM	= build/genesis/rail_gunner.gen
 M65PRG	= build/mega65/railgunner.prg
 C64PRG	= build/c64/railgunner64.prg
-HOSTBIN	= build/host/rail_gunner
+HOSTBIN	= build/host/rail_gunner$(EXE)
 PROGS	= $(CX16PRG) $(GTROM)
 SRCS	= src/rail_gunner.p8
 COMMON	= $(SRCS) src/game.p8 src/scores.p8 src/controls.p8 src/life_field.p8 src/6502/game_hot.p8
@@ -173,7 +195,7 @@ CXX	?= c++
 all: $(PROGS)
 
 build/cx16 build/gametank build/gametank-debug build/nes build/snes build/genesis build/mega65 build/c64 build/host build/host-test:
-	$(MD) $@
+	$(MD) $(call NATIVE,$@)
 
 $(CX16PRG): $(CX16SRCS) | build/cx16
 	$(PCC) $(PCCARGSCX16) -out build/cx16 $(SRCS)
@@ -239,14 +261,16 @@ host:	$(HOSTBIN)
 # that are assembly on a 6502, in Prog8; the host has no 6502).  It needs
 # p8p8's host target and SDL2 (tools/check_library.py).
 $(HOSTBIN): $(SRCS) src/game.p8 src/scores.p8 src/controls.p8 src/life_field.p8 $(wildcard src/host/*) $(wildcard src/68000/*) | build/host
-	@python3 tools/check_library.py host $(PCC)
+	@$(PYTHON) tools/check_library.py host $(PCC)
 	$(PCC) $(PCCARGSHOST) -out build/host $(SRCS)
+	$(call HOSTDLL,host)
 
 test-host: $(SRCS) src/game.p8 src/scores.p8 src/controls.p8 src/life_field.p8 $(wildcard src/host/*) $(wildcard src/68000/*) | build/host-test
-	@python3 tools/check_library.py host $(PCC)
-	$(PCC) $(PCCARGSHOST) -O 0 -out build/host-test $(SRCS)
-	python3 tests/host_test.py > build/host_test.txt
-	diff tests/expected/host.txt build/host_test.txt
+	@$(PYTHON) tools/check_library.py host $(PCC)
+	$(PCC) $(PCCARGSHOST) -O 0 $(HOSTMAP) -out build/host-test $(SRCS)
+	$(call HOSTDLL,host-test)
+	$(PYTHON) tests/host_test.py > build/host_test.txt
+	$(HOSTDIFF)
 	@echo all host tests passed
 
 # nth: a NES without a window, for tools/nes

@@ -32,7 +32,19 @@ MARK = b"RGHOST"        # a saved file of the two slots, as keep_save() writes i
 
 def read_symbols(program):
     """The program's variables by their Prog8 names (macOS puts an underscore in front;
-    Linux and Windows do not).  nm, or LLVM's llvm-nm where there is no nm."""
+    Linux does not).  nm, or LLVM's llvm-nm where there is no nm.  A Windows program
+    has no symbols: the linker's map (the Makefile asks for rail_gunner.map beside it)
+    has them, the name and then the address in the second and third column."""
+    if os.name == "nt":
+        symbols = {}
+        for line in program.with_suffix(".map").read_text(errors="replace").splitlines():
+            words = line.split()
+            if len(words) >= 4 and ":" in words[0]:
+                try:
+                    symbols[words[1]] = int(words[2], 16)
+                except ValueError:
+                    pass
+        return symbols
     nm = shutil.which("nm") or shutil.which("llvm-nm") or "nm"
     symbols = {}
     for line in subprocess.run([nm, str(program)], capture_output=True, text=True, check=True).stdout.splitlines():
@@ -113,6 +125,7 @@ class Host(checks.Machine):
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(newline="\n")     # the same file as tests/expected/host.txt on Windows too
     title = checks.pages(Host)
     checks.play(Host, ((1, 0, "classic, wave 1", 99), (12, 0, "classic, wave 12", 99), (20, 0, "classic, wave 20", 99),
                        (20, 1, "Conway Life, wave 20", 99), (20, 2, "HighLife, wave 20", 99),
