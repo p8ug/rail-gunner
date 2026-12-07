@@ -68,6 +68,16 @@ as well (no `bbr`, `bbs`, `rmb`, `smb`), as upstream does.
   they share two bytes with the scratch pointer its own code uses; p8p8
   puts them at `$06` and `$0d`.  Code that names them (`cx16.r0`) does not
   see the difference.
+- **`%link "file.c"`** compiles a C source with a program for the llvm
+  targets.  Upstream's LLVM branch reads such a value as a library's name.
+- **Addresses in a word array.**  Upstream's LLVM branch stores a `uword`
+  or `long` array whose value has addresses in it
+  (`uword[] names = ["a", "b"]`) with whole pointers, so the idiom of the
+  8 bit machines works there.  p8c does not; where a pointer is wider than
+  a word it refuses such an array and asks for `pointer[...]`.
+- **A string or pointer into a word on the 68000 targets** (`uword w = "x"`)
+  is taken by upstream, which cuts the address to 16 bits.  p8c refuses it
+  there as upstream's LLVM branch does on the host.
 - **A defer inside a defer** is an error.  Upstream accepts it and never
   runs the inner one.
 

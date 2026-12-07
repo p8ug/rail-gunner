@@ -380,7 +380,11 @@ Of the reference compiler's options, these take a value: `-address <address>`
 (where the program is loaded, in place of `%address`), `-D <name>=<value>`
 (a symbol for the assembler), `-breakinstr brk|stp` (that instruction at
 every `%breakpoint`), and for programs of the llvm targets `-O <level>`,
-`-clang <path>`, `-Xcompile <argument>` and `-Xlink <argument>`.  With
+`-clang <path>`, `-Xcompile <argument>` and `-Xlink <argument>`.  A
+module's `%link "name"` adds a C library to such a program (`-lname`, or a
+file when the value is a path; a value that ends in `.c` is a C source that
+is compiled with the program, which is p8p8's own); the directories to
+search for it are given with `-Xlink -L<directory>`.  With
 `-run`, what follows `--` goes to the program that is started.
 [docs/DIFFERENCES.md](docs/DIFFERENCES.md) lists the ones that are missing.
 
@@ -579,6 +583,7 @@ suites need 64tass, x16emu and VICE as well.
 | `make emucmp816`, `make emucmp64816` | the same with p8p8's 65816 code, in `x16emu -c816` and VICE's `xscpu64` |
 | `make emucmp65` | programs for the MEGA65 print the same as 6502 code and as 45GS02 code, in xmega65 |
 | `make m65lib` | the MEGA65's own library modules (`tests/m65lib/`): interrupts, `textio` in each of the KERNAL's screens, the frame, DMA jobs, tiles and scrolling, colours, sprites, input, the picture of pixels with its text and clipping, the song player, the game loop's wait, files, collisions, fades, saved data, which machine |
+| `make hostsdk` | the host library (the library's `targets/host`: a window with a text screen, pads): programs draw without a display and the pictures they save are compared; needs SDL2.  On Windows: `tests\hostsdk-windows.cmd`, with `SDL2_DIR` set |
 | `make m65assets` | `p8m65assets` (python3): pictures and a sound converted for the MEGA65, and what it refuses |
 | `make farcheck` | memory beyond 64 KB on the X16's 65816, the SuperCPU and the MEGA65: the addressing modes by hand, the compiler's code and the library's |
 | `make overlaycheck` | programs with overlays (`%overlay n`), with their loader, in x16emu |

@@ -163,6 +163,7 @@ $(CX16PRG): $(CX16SRCS) | build/cx16
 	$(PCC) $(PCCARGSCX16) -out build/cx16 $(SRCS)
 
 $(GTROM): $(GTSRCS) | build/gametank
+	@python3 tools/check_library.py gametank $(PCC)
 	$(PCC) $(PCCARGSGTC) -out build/gametank $(SRCS)
 	@python3 tools/gametank/flash_image.py $@
 
@@ -170,6 +171,7 @@ $(GTROM): $(GTSRCS) | build/gametank
 debug:	$(GTDEBUG)
 
 $(GTDEBUG): $(GTSRCS) src/gametank/debug/dbg.p8 | build/gametank-debug
+	@python3 tools/check_library.py gametank $(PCC)
 	$(PCC) $(subst src/gametank:,src/gametank/debug:src/gametank:,$(PCCARGSGTC)) -out build/gametank-debug $(SRCS)
 	@python3 tools/gametank/bank_sums.py $@
 	@python3 tools/gametank/flash_image.py $@

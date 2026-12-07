@@ -501,6 +501,17 @@ without an operating system), the Amiga 1200 and the Amiga 500.
   compare.)  A routine that an interrupt calls is not seen by this: it
   must not call a subroutine that the interrupted program may be in,
   which was so before too, for the arguments.
+- All 68000 targets, `defer`: what a `defer` names stays static (its
+  handler is a subroutine of its own), so a second run of the subroutine
+  would share it with the first.  Upstream refuses that on its 68000
+  targets and so does `checker.defers_reentered`, with upstream's message:
+  a `defer` that names a variable or a parameter of its subroutine (also
+  through a field, an index or an alias) or has assembly in it, in a
+  subroutine that calls itself, straight or by way of others, whose
+  address is taken, or that is named (`on .. call`) and never called.
+  The 6502 targets take such a program as before, as upstream's do; the
+  Z80, 6809 and 8086 save a subroutine's variables around a call that can
+  come back into it, the defer's mask among them, and need no such rule.
 - All 68000 targets, leaves: a subroutine that calls nothing, that no
   assembly text names, whose address is not taken and that is not jumped
   into (`gen68k.find_leaves`) uses d2, d3 and d4 without saving them, so
@@ -2178,6 +2189,85 @@ use something that the compiler in the old seed does not compile, and for
 releases.  Because the sources must always be compilable by the seed, a new
 language feature is first implemented, then the seed refreshed, and only
 then used in the compiler's own sources.
+
+## Libraries of a program for the host
+
+`%link "name"` in a module (the llvm targets, as upstream's LLVM branch has
+it) names a C library whose routines the module declares as `extsub`
+without an address.  `main.add_link_libraries` puts them on clang's command
+after the `-Xlink` arguments: `-lname` for a plain name; a value with a
+slash in it or that ends in `.a`, `.o`, `.so` or `.dylib` is a file, looked
+for from the current directory and else beside the module's source
+(`checker.link_argument`, which the checker uses too, to say that a file is
+not there).  Each library is there once, at its last place, so that a
+library comes after those of the modules that import it.  Directories to
+search come from `-Xlink -L...`.  `tests/link.sh` builds two libraries and
+links them this way.
+
+## Addresses that do not fit
+
+Where a pointer is wider than a word (llvm64, llvm32, the 68000 targets),
+`types.assignable` still lets a string or a typed pointer into a word as on
+a 6502.  `typer.address_into_small`, which `check_assign` asks first,
+refuses that, and a `uword` into a typed pointer: on llvm64 with the LLVM
+branch's messages, on a 68000 with the same and "4 bytes" (see the
+changelog for the cases, and docs/DIFFERENCES.md for the two where upstream
+is less strict).  An element of an array's value is marked
+(`in_array_value`) and gets a message of p8c's own, because there the LLVM
+branch is not strict but stores pointers, which p8c's generators do not.
+`sys.ticks()` on the 64 bit hosts is a helper function in the module,
+`.sys.ticks`, around `timespec_get` (`llvmgen.ticks_helper`).
+
+## The host as a machine for games
+
+The library's `targets/host` is a directory of modules that goes before
+the host's, and the compiler knows nothing of what is in it.  Its
+`target.properties` has `cpu = llvm64`: for such a file the driver
+(`main.p8`, where the target is resolved) builds a program for llvm64, adds
+the file's directory to the `-srcdirs` list after the user's, and puts the
+file's `link_args` on the link command as they are, so that the shell
+reads them (the host's ask `pkg-config` where SDL2 is).  The modules describe a small machine and
+keep SDL2, which is underneath, out of what a program calls, so that
+another back end would be other modules with the same routines.
+
+`host.p8` owns the window and the picture: a byte a pixel, an index into a
+palette of 256 colours.  `present()` turns the picture into the window's
+colours through the palette and hands it to SDL2 as one texture, so a
+palette entry that changes changes what is on the screen.  That happens
+when the program waits (`wait_frame`, a key read, `sys.wait` and
+`sys.waitvsync`, which the module replaces with a merged `sys` block) and
+at most sixty times a second from `refresh`.  SDL2 is declared there by
+hand, the two dozen routines that are used, as `extsub` with
+`%link "SDL2"`; the events are read as bytes at their places in SDL's
+structure.  `textio.p8` keeps the text screen as cells (a character and two
+colours each) and draws a cell's 64 pixels into the picture when it
+changes.  `host_tiles.p8` keeps two layers of cells (a tile and a colour
+each) and the tiles' pixels, and draws a cell's 64 pixels from both layers
+and the backdrop when one of them changes; the frame is seen when it is
+presented, so nothing is seen half drawn.  `host_input.p8` reads SDL's game
+controllers and keyboard state into words of buttons.  `host_save.p8` keeps
+slots as files in the directory SDL names for the program's data.
+
+`host_audio` is the one part that is not Prog8: SDL asks for samples on a
+thread of its own, and a Prog8 subroutine cannot be what it calls.  The
+mixer is `host_audio.c` beside the module (oscillators with a phase of 32
+bits, a loudness that follows the volume without a jump), which reads the
+voices' settings as the program wrote them.  The module names it with
+`%link "host_audio.c"`: `checker.link_is_file` takes a `.c` for a file, and
+clang, which makes the program of the LLVM IR anyway, compiles it on the
+same command.  The file declares the three SDL routines it calls itself, so
+SDL's header directory need not be named.  `render()` runs the same mixer
+on the spot, which is how the test looks at the samples.
+
+A cell's character is a byte, so the screen has a page of 256 glyphs.  The
+font is a text file keyed by Unicode code point (`font8x8.txt`);
+`tools/hostfont.py` writes the module with a table of 2048 bytes for each
+page (CP437, ISO 8859-15), taking each code's glyph from the file, or
+making it: frame lines by geometry (a double line is the outline of a bar
+four pixels wide, so its corners and crossings need no table), blocks and
+shades, a letter with an accent from the two.  `make test` checks that the
+module is what the file gives; `make hostsdk` runs programs with SDL's
+dummy video driver and compares the pictures they save.
 
 ## A 32-bit host
 

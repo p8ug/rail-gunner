@@ -1,5 +1,157 @@
 # Changes
 
+## Unreleased
+
+## 0.11.1
+
+Level with upstream's master at ebb3cf8c5 and the LLVM branch at 4ec9240e1,
+as 0.11.0 was.  **GameTank programs that save:** `gametank.BANK_SAVE` is
+gone and seven banks are no longer for the program; see below.
+
+### Fixed
+
+- GameTank, `gametank_persist`: the two save sectors are in two banks now,
+  `SAVE_SECTOR1` in bank 191 and `SAVE_SECTOR2` in bank 254, chosen by the
+  address.  Both were in bank 254.  A "v2" cartridge gives the flash the
+  bits of the bank number in reverse order, so there bank 254 is in a
+  sector of 64 KB with banks 158, 190 and 222, and `clear_save_sector()`,
+  `clear_save_sector2()` and `save_erase()` cleared both saves and those
+  three banks (found on a console; no emulator shows it).  A "v2 MSB"
+  cartridge is as the emulators are, and a program cannot tell the two
+  apart.  With a sector in each bank an erase clears 8 KB on one kind and
+  64 KB on the other, and never the other save, in the emulators as well.
+  Banks 158, 188, 189, 190 and 222 must stay empty for that.
+  `BANK_SAVE` is gone: `BANK_SAVE1`, `BANK_SAVE2` and `save_bank(address)`
+  are in its place.  A first sector that an older build saved in bank 254
+  is not read.  The guide has the sectors by bank for both cartridges
+  (`lib/docs/gametank_sdk.md`, sections 5.3 and 6).
+- GameTank, `gametank_input`: the first `update_inputs()` (and
+  `update_paddle_inputs()`) of a program reports no button as newly
+  pressed.  Before, everything held at that moment was "new", and so was
+  every button of an empty port on a console.
+
+## 0.11.0
+
+Level with upstream's master at ebb3cf8c5 (2026-12-06, after its 14.0
+release; the library is that commit's) and the LLVM branch at 4ec9240e1
+(2026-12-06).
+
+### Added
+
+- The host as a machine for games: the library's `targets/host`, with
+  SDL2 underneath and nothing of it in what a program calls.
+  - `host`: a window with a picture of palette colours (256, changed at any
+    time: what is drawn in a colour changes with it), `wait_frame()` and a
+    frame counter at 60 a second, typed keys, `quit_requested()`,
+    `save_bmp()`.
+  - `textio`: `txt` as a text screen in that window, 80 by 25 character
+    cells (up to 80 by 50) with sixteen colours, the frame characters,
+    shades and symbols of CP437 or the letters of ISO 8859-15,
+    `setchr`/`getchr`/`setclr` and the rest.  A program that keeps to `txt`
+    needs no change.
+  - `host_tiles`: the picture as two layers of 8 by 8 tiles over a backdrop
+    colour: `init`, `load` (a byte a pixel), `load_1bpp`, `font`, `put`,
+    `get`, `fill`, `text`, `visible`, `backdrop`.  A pixel of 255 takes the
+    cell's colour, 0 lets the layer behind show.
+  - `host_input`: game controllers (SDL's game controller interface) and
+    the keyboard as pads: `update()` once a frame, then `pads[n]` and
+    `pressed[n]` with the bits `UP DOWN LEFT RIGHT A B X Y START SELECT L R`,
+    `connected`, `count`, `name`, `axis` and `key`.  Controllers may come
+    and go while the program runs.
+  - `host_audio`: sixteen voices set like a sound chip's registers:
+    `voice(v, wave, hz, volume)` with pulse, saw, triangle and noise,
+    `width`, `release`, `master`.  The samples are made on SDL's sound
+    thread by `host_audio.c`, which is compiled with the program; a voice
+    that is let go fades, so nothing clicks.  When the program is held up
+    (the window changes to the whole screen, a long load) the sound fades
+    until it is back, instead of holding its last notes: `stall(frames)`.
+  - `host_save`: numbered slots of bytes, `read(slot, buffer, size)` and
+    `write`, kept in the directory the system has for the program's data,
+    written to another file first and then put in place.
+    `wait_frame()` paces by a deadline that advances a 60th of a second a
+    frame (SDL's fine clock), so sixty frames are a second whatever a turn
+    took and however long a sleep overshoots.
+    The whole screen: Alt (or Command) and Enter, F11,
+    `P8P8_HOST_FULLSCREEN=1`, or `host.fullscreen(true)`; the picture is
+    enlarged by a whole number and keeps its shape.
+  - A run by a script, for tests: with `P8P8_HOST_SCRIPT` in the
+    environment a program runs by a file of pad bits and pokes by frame
+    number, without waiting, and logs the bytes of watched variables after
+    every frame and a CRC of the picture at the end (`P8P8_HOST_LOG`);
+    `P8P8_HOST_SAVE` names the directory of the saved data.
+  A program is built with `-target host`: a target file with
+  `cpu = llvm64` is the machine p8c runs on with the file's directory
+  searched for modules after `-srcdirs`, and its `link_args` on the link
+  command (the host's asks `pkg-config` or `sdl2-config` where SDL2 is).
+  The 8x8 font is p8p8's own, a text file of glyphs by Unicode code point
+  (`font8x8.txt`); `tools/hostfont.py` makes the library's module from it
+  and draws the frame lines, blocks and accented letters itself.  A first
+  version: run on macOS, Linux and Windows with a window and the sound
+  tried by hand (`make hostsdk` and `tests\hostsdk-windows.cmd` give the
+  same pictures and logs on all three); 34 glyphs of the two pages not drawn.  On Windows `SDL2_DIR`
+  names SDL2's folder (`link_args_windows` in the target file).  See the library's `docs/host_sdk.md`.
+
+- `%link "file.c"`: a C source beside a module, which clang compiles with a
+  program for the llvm targets.  It is looked for as a library file is (the
+  current directory, then the module's).  An extension of p8p8's: upstream's
+  LLVM branch takes such a value for a library's name.
+
+- The Amigas' network modules of upstream's library, `sockets`
+  (bsdsocket.library) and `usergroup` (usergroup.library): the library is
+  upstream's of ebb3cf8c5 (2026-12-06, after its 14.0 release), and the
+  68000 code generator knows the libraries' numbers (102 to 106, with the
+  AmiSSL ones that upstream's target names).  Upstream's
+  `examples/amiga/nettest.p8` builds; it was not run, that needs a network
+  on the Amiga's side.
+- The llvm targets' library is the LLVM branch's of 4ec9240e1 (2026-12-06):
+  its `compression.encode_rle` is upstream's in plain Prog8 now
+  (`shared_prog8_compression`), also on the Z80, 6809 and 8086 targets,
+  which use the same module.  `tests/programs/rle.p8` is a round trip.
+
+### Fixed
+
+- `sys.ticks()` was always 0 in a program for the host (llvm64).  It is the
+  clock in 60ths of a second now, from C11's `timespec_get`, as upstream's
+  LLVM branch has it (on Windows `_timespec64_get`; not run there).  The
+  llvm32 target still gives 0.
+- `%link` did nothing: the directive was accepted and the library was not
+  linked.  Now a module's `%link "SDL2"` puts `-lSDL2` on the link command
+  of a program for the llvm targets, and a value that is a path (a slash in
+  it, or ending in `.a`, `.o`, `.so` or `.dylib`) is linked as a file,
+  looked for from the current directory and else beside the module.  Each
+  library is linked once, after those of the modules that import its
+  module.  A directive without a value, an empty name, a name with a space
+  or a leading `-`, and a file that is not there are errors, as in
+  upstream's LLVM branch.
+
+### Changed
+
+- Where a pointer is wider than a word (the host, llvm32 and the 68000
+  targets), an address that would be cut to fit is refused.  p8c took these
+  without a word, and the program went wrong when it used the address:
+  - a string or a typed pointer assigned to a `uword`, `word` or `ubyte`
+    (on the host to a `long` too), returned as one or stored in an element
+    of such an array: "an address doesn't fit in a uword, pointers have 8
+    bytes here: use uquad, or an explicit cast to truncate it";
+  - a string or an array as the argument for a `uword` parameter;
+  - a `uword` assigned to a typed pointer: "explicit typecast is needed to
+    convert a non-long value to a pointer";
+  - a string or pointer among the values of a `uword` or `long` array
+    (`uword[] names = ["a", "b"]`): declare the array `pointer[...]`.
+  On the host the first three are the errors of upstream's LLVM branch, word
+  for word.  Two are stricter than upstream: it takes a string into a
+  `uword` on its 68000 targets, and on the host it stores a word array of
+  addresses with whole pointers, which p8c does not do.  A program for a
+  6502, where an address is a word, is as it was.
+- The 68000 targets refuse a `defer` that names a variable or a parameter
+  of its subroutine, or has assembly in it, when the subroutine can be
+  entered a second time (it calls itself, straight or by way of others, its
+  address is taken, or it is only named in an `on .. call`): "defer in a
+  recursive subroutine is not yet supported (deferred code references
+  subroutine-local state)".  That is upstream's rule for these targets;
+  such a program was accepted before, and the two runs shared what the
+  defer named.  Other targets are as they were.
+
 ## 0.10.0
 
 Level with upstream's master at 3ed627e5c (2026-12-04; the library is that
