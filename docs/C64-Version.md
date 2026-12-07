@@ -1,6 +1,6 @@
 # Rail Gunner on the Commodore 64
 
-Releases after 1.5.0 include the C64 version as `railgunner64.prg` ([releases](https://github.com/p8ug/rail-gunner/releases)). Copy it to a disk, then type `LOAD "RAILGUNNER64*",8` and `RUN` (the `*` finds it whether the copy is named `RAILGUNNER64` or `RAILGUNNER64.PRG`). In VICE, `x64sc railgunner64.prg` starts it. `make c64` builds it from the source ([build guide](../BUILD.md#c64)) as `build/c64/railgunner64.prg`. (`railgunner.prg` is the MEGA65 version.)
+Version 1.6.0 introduces the C64 version as `railgunner64.prg` ([releases](https://github.com/p8ug/rail-gunner/releases)). Copy it to a disk, then type `LOAD "RAILGUNNER64*",8` and `RUN` (the `*` finds it whether the copy is named `RAILGUNNER64` or `RAILGUNNER64.PRG`). In VICE, `x64sc railgunner64.prg` starts it. `make c64` builds it from the source ([build guide](../BUILD.md#c64)) as `build/c64/railgunner64.prg`. (`railgunner.prg` is the MEGA65 version.)
 
 The version is made for NTSC machines; it has not been tried on a PAL one. A C128 runs it in C64 mode (`GO64`, or hold the Commodore key while switching it on). It finds out that it is on a C128 and runs the processor at 2 MHz while the border is drawn, so it is faster there. On a C64 Ultimate in turbo mode (tried at 20 MHz) it runs at full speed.
 
