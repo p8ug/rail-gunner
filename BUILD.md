@@ -141,7 +141,7 @@ CI (`.github/workflows/ci.yml`, for every pull request, and the release workflow
 
 `make test` builds both versions, builds `build/gth` from `tools/gametank/gth.cpp` with the C++ compiler (`CXX`, by default `c++`), and runs `tests/gametank_test.py`: the GameTank image runs in `gth`, a GameTank without a window, and what the test finds is compared with `tests/expected/gametank.txt`. It needs Python 3 and takes about 20 seconds. The X16 version is only built.
 
-`gth` reads commands (run frames, hold buttons, read and write memory, save the picture or the save bank); the comment at its top lists them. `tools/gametank/gt.py` drives it from Python by the names of the program's variables, and on its own takes a screenshot, measures the speed of a game, or prints where the time of a frame goes:
+`gth` reads commands (run frames, hold buttons, read and write memory, save the picture or the two save sectors); the comment at its top lists them. `tools/gametank/gt.py` drives it from Python by the names of the program's variables, and on its own takes a screenshot, measures the speed of a game, or prints where the time of a frame goes:
 
 ```sh
 python3 tools/gametank/gt.py shot build/wave12.ppm --wave 12 --frames 900

@@ -20,7 +20,10 @@
 //   prof FILE          stop, and write "address cycles" lines (an address in
 //                      a bank has the bank's number, less 127, in front)
 //   busylog FILE|off   write "frame cycles flips" for every frame
-//   loadflash FILE     the save bank (254) from a file of 16384 bytes
+//   loadflash FILE     the two save sectors from a file of 16384 bytes: the
+//                      first 8 KB are $8000-$9fff of bank 191 (slot 0), the
+//                      others $a000-$bfff of bank 254 (slot 1), as p8p8's
+//                      gametank_persist has them (after 0.11.0)
 //   saveflash FILE     and to one
 //
 // The memory map, the blitter, the flash and the gamepad are those of
@@ -142,6 +145,9 @@ static void acp_frame() {
 }
 
 // ---- memory map (gte.cpp, for a 2 MB flash cartridge) ----
+// (bank n is at (n & 0x7f) << 14 of the image)
+static const uint32_t SAVE1 = (191 & 0x7f) << 14;              // $8000 of bank 191
+static const uint32_t SAVE2 = ((254 & 0x7f) << 14) + 0x2000;   // $a000 of bank 254
 static uint8_t mem_read(uint16_t a) {
     if (a & 0x8000) {
         if (a & 0x4000) return rom[0x1fc000 | (a & 0x3fff)];
@@ -331,13 +337,15 @@ int main(int argc, char **argv) {
             std::string name; in >> name;
             FILE *o = fopen(name.c_str(), "rb");
             if (!o) { perror(name.c_str()); return 1; }
-            fread(rom + 0x1f8000, 1, 0x4000, o);
+            fread(rom + SAVE1, 1, 0x2000, o);
+            fread(rom + SAVE2, 1, 0x2000, o);
             fclose(o);
         } else if (cmd == "saveflash") {
             std::string name; in >> name;
             FILE *o = fopen(name.c_str(), "wb");
             if (!o) { perror(name.c_str()); return 1; }
-            fwrite(rom + 0x1f8000, 1, 0x4000, o);
+            fwrite(rom + SAVE1, 1, 0x2000, o);
+            fwrite(rom + SAVE2, 1, 0x2000, o);
             fclose(o);
         } else { fprintf(stderr, "gth: what is %s\n", cmd.c_str()); return 1; }
         fflush(stdout);
