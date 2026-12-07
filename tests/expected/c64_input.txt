@@ -1,0 +1,24 @@
+Z: fire
+space: fire
+C: back
+RUN/STOP: back
+RETURN: start
+cursor right: right
+cursor down: down
+left shift and cursor right: left
+right shift and cursor down: up
+the joystick down: down
+the joystick down, left and fire: down, left, fire
+the joystick down and Z: down, fire
+the joystick down and space: down, fire
+the joystick down and C: down, back
+the joystick down and RUN/STOP: down, back
+the joystick down and A: down
+the joystick down and left and Z: down, left
+the joystick left and C: left, back
+the joystick left and Z: left, fire
+the joystick up and RETURN: up, start
+fire and M: fire
+fire and C: fire, back
+the joystick right and fire and space: right, fire
+18 positions of the joystick with 19 presses of keys: as they should be

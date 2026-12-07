@@ -120,7 +120,8 @@ p8c -target cx16 -out build game.p8
 ```
 
 writes two files that belong together: `game.prg` and `game.non`.  Put both
-on the same disk or in the same directory and run `game.prg`.
+on the same disk or in the same directory and run `game.prg`.  (A cartridge
+is one file, and so is a ZX Spectrum's tape: see "The machines".)
 
 `-meminfo` prints what the main program and each overlay take and what is
 left, what is in an overlay that has more than one thing in it, and what
@@ -197,10 +198,12 @@ An overlay that does not fit is an error from the assembler that names it:
 | Commander X16 (`-target cx16`, also `-cpu 65816`) | RAM bank n of high memory | $a000-$bfff, by choosing the bank | 8 KB |
 | C64 (`-target c64`) | a RAM Expansion Unit | $c000-$cfdf, copied in | 4 KB |
 | C128 (`-target c128`) | a RAM Expansion Unit | $b000-$bfff, copied in | 4 KB |
-| MEGA65 (`-target mega65`) | memory from $40000 on (banks 4 and 5) | $a000-$bfff, copied in by DMA | 8 KB |
+| MEGA65 (`-target mega65`) | the attic RAM, from $8000000 on | $a000-$bfff, copied in by DMA | 8 KB |
 | GameTank (`-target gametank`) | bank n of the cartridge, 128 to 254 | $8000-$bfff, by choosing the bank | 16 KB |
 | NES with the MMC1 (`-target nesmmc1`) | bank n-1 of the cartridge, n from 1 to 15 | $8000-$bfff, by choosing the bank | 16 KB less 16 bytes |
 | SNES (`-target snes`) | bank n of the cartridge, 1 to 7 | where it is: all banks are there at once, and a call is a long jump | 32 KB less 2 bytes |
+| ZX Spectrum 128, +2, +3 (`-target zxspectrum128`) | RAM banks 1, 3, 4, 6 and 7, for overlays 1 to 5 | $c000-$ffff, by choosing the bank | 16 KB |
+| TRS-80 Model 4 with 128 KB (`-target trs80m4`) | the two banks of the second 64 KB, for overlays 1 and 2 | $8000-$f3ff, by the DOS's `@BANK` | 29 KB |
 
 On every other machine `%overlay` is ignored and the program is built in one
 piece, if it fits.  That is also a way to try a program on the host
@@ -229,6 +232,98 @@ things are different from the other machines:
   block are in that bank, for pictures and the like: `docs/SNES.md` says how
   a program gets at them.
 
+**ZX Spectrum 128.**  The first Z80 machine with overlays.  `p8c` writes one
+file, `game.tap`: the BASIC line, the main program, and then each overlay as
+a block without a header.  `LOAD ""` (or the tape loader of the machine's
+menu) loads the program, and its first instructions load the overlays into
+their banks with the ROM's own tape routine, so the tape runs on to its end
+and is not needed after that.  A loading error is the ROM's report.  On a
+48K machine, and on a 128 in its 48K mode, the program says "This needs a
+Spectrum 128" and returns to BASIC.
+
+The machine has eight banks of 16 KB.  Banks 5 and 2 are the memory at $4000
+and $8000 and are always there; the one at $c000 is chosen.  Overlays 1 to 5
+are banks 1, 3, 4, 6 and 7 in that order.  Bank 0 is at $c000 whenever no
+overlay's code runs, and is the program's own, as is every bank that it has
+no overlay in: the `zx128` module brings one to $c000 (`zx128.bank(6)`).
+The main program, its variables and its stack (1 KB) are at $6000 to $bfff,
+24 KB; the build ends with an error when they reach $c000.
+
+What is different from the machines above:
+
+- `%option overlay_data` puts a block's strings and arrays into its
+  overlay, as described below, with these differences.  Every call out of
+  the overlay leaves it at $c000, so its data can be handed to the library
+  and to any subroutine of the main program, and `%option overlay_safe` is
+  not needed (it says nothing here).  The banks are RAM that is loaded
+  once, so what is written to such data stays.  What does not see it: code
+  of another overlay, and code that chose another bank with `zx128.bank()`.
+  An overlay's 16 KB are then for its code and its data together.
+- A call out of an overlay into the main program is a plain call, and the
+  overlay stays at $c000.  So a subroutine of the main program that chooses
+  a bank for data has to put back the bank that was there before it returns
+  (`zx128.current_bank()` says which), when an overlay may call it.  A call
+  into an overlay puts back afterwards what was there before, so a bank
+  that the main program chose is still chosen after it.
+- Assembly needs no care: wherever a subroutine of an overlay is named, in
+  generated code or in `%asm`, as a call, a jump or an address, the name
+  becomes that of its way in, unless the code is in the same overlay.
+- Nothing checks for an interrupt handler in an overlay, and there is no
+  `-overlayinfo`.
+- Bank 7 is also the machine's second screen, and the 128's own editor
+  keeps its things there.  A program with code in overlay 5 returned to
+  BASIC's report on a +2 in MAME; what the editor does after that was not
+  tried, so a program that means to return had better use overlay 5 last.
+- The picture chip slows down some banks a little, as it does the memory
+  from $4000 to $7fff: banks 1, 3 and 7 on the 128 and the +2 (overlays 1,
+  2 and 5), banks 4, 6 and 7 on the +2A and the +3 (overlays 3, 4 and 5).
+  Code whose timing matters belongs in the main program above $8000.
+
+**TRS-80 Model 4.**  A Model 4 with 128 KB has two more banks of 32 KB, and
+TRSDOS 6 and LS-DOS 6 put either at $8000 in place of the ordinary memory
+there.  `%overlay 1` and `%overlay 2` are those two banks.  `p8c` writes the
+program and a file for each overlay:
+
+```
+p8c -target trs80m4 game.p8         # game.cmd, game.ov1, game.ov2
+```
+
+They go on a disk as `GAME/CMD`, `GAME/OV1` and `GAME/OV2` (any drive: the
+DOS looks on all of them), and the program loads its overlays when it
+starts.  Its name must be one the DOS takes: a letter, then letters and
+digits, 8 at most.  The emulator's way of starting a `.cmd` file by itself
+(`trs80gp -m4 game.cmd`, which is what `-run` does) puts nothing on a disk,
+so there the program says that its overlay files are missing; in trs80gp,
+`IMPORT2` of its utilities disk brings the three files onto a disk
+(`tests/m4disk.sh` does that).
+
+The main program, its variables and its stack are at $3000 to $7fff, 20 KB;
+the build ends with an error when they reach $8000.  An overlay has 29 KB,
+$8000 to $f3ff (above that the DOS pages the keyboard and the screen in).
+
+What is different from the Spectrum 128:
+
+- A call out of an overlay is a plain call here too, and the DOS goes on
+  working with an overlay's bank at $8000: for the screen, the keyboard,
+  the disk and its interrupt tasks it brings the ordinary bank back by
+  itself and returns to the overlay's (**run**: text printed and
+  `sys.ticks()` asked from an overlay).
+- So `%option overlay_data` works as there, with one more limit: the DOS
+  does not see an overlay's data while it works.  A string that is printed
+  goes a character at a time and is fine; a file name or a buffer handed to
+  `diskio` has to be in main memory.
+- The ordinary upper memory ($8000 up, bank 0) is not the program's while an
+  overlay runs, and the main program does not reach up there: what a program
+  keeps there itself it reaches only from the main program.
+- The program asks the DOS for its banks at the start and gives them back
+  at the end.  On a machine of 64 KB, or when something else has a bank (a
+  memory disk), it says so and ends.
+- A program with floats is linked with its stack and the C library's heap
+  below $8000.
+
+Not tried: a real machine, LS-DOS 6.3 (trs80gp's TRSDOS 6 only), a hard
+disk or other drivers in high memory.
+
 **Commander X16.**  Overlay n is RAM bank n, so the numbers choose the
 banks: `%overlay 10` and `%overlay 11` leave banks 1 to 9 alone.  A program
 that keeps data in banks has to keep it out of the overlays' banks: nothing
@@ -250,9 +345,13 @@ the REU from its start; a gap in the numbers is a gap there.
 **MEGA65.**  As on the C64, with the machine's own memory in place of an
 REU: `game.prg` is the program, and the first call into an overlay reads
 `game.non` from drive 8.  Nothing is banked or mapped, so the ROM is where
-it always is.  The main program has up to $a000.  Sixteen overlays fit in
-banks 4 and 5; a program that keeps data of its own there has to stay clear
-of them.
+it always is.  The main program has up to $a000.  The sixteen overlays
+are kept in the first 128 KB of the attic RAM ($8000000 to $801ffff); a
+program that keeps data of its own in the attic RAM starts above them.  A
+machine without attic RAM (a core on a Nexys board) cannot run a program
+with overlays built for this target; the target file's `overlay_store` is
+the one line that says where they are kept ($40000, banks 4 and 5, is the
+other place that works).
 
 **GameTank.**  Overlay n is bank n of the cartridge, so the numbers are 128
 to 254; the main program is in the fixed bank (255) at $c000.  `p8c` writes
@@ -426,10 +525,29 @@ Measured, 20,000 calls of a subroutine that adds one to a byte, in jiffies:
 | C64 with an REU | 76 | 150 | 72 |
 | C128 with an REU | 77 | 156 | 74 |
 
+On the Spectrum 128 a call into an overlay goes through one routine in main
+memory that chooses the bank, calls and chooses the old bank again: some
+600 clock cycles more than a plain call.  Each subroutine that is called
+from outside its overlay takes six bytes in main memory (six more when it
+is also called with arguments in registers, which most are), and the
+routine 61 once, with a table of three bytes for each overlay.  The same 20,000 calls on a +2 in MAME, in 50ths of a
+second: 39 plain, 211 into an overlay; 4,000 calls of two overlays in turn
+take 40, the same for each call, because the main program's bank comes
+back in between anyway.
+
+On the Model 4 the same routine asks the DOS for the bank each way (two
+supervisor calls a call into an overlay), which is slower still; it was not
+timed.  A stub is six bytes, the routine 52.
+
 ## When it does not work
 
 | What you see | What it means |
 |---|---|
+| "This needs a Spectrum 128" (ZX Spectrum) | a 48K machine, or a 128 in its 48K mode: there are no banks |
+| "This program needs the memory banks of a 128K machine, free" (Model 4) | a machine of 64 KB, or a bank is in use (a memory disk) |
+| "This program's overlay files (/OV1, /OV2) are not on the disks" (Model 4) | `NAME/OV1` and `NAME/OV2` are not on a disk beside `NAME/CMD`, or the program was started by the emulator from a file of the host |
+| "the main program and its variables reach the overlays' memory by ... bytes" when building (ZX Spectrum) | they have to end below $c000: move code into an overlay |
+| "this machine has no overlay 6" when building (ZX Spectrum) | its overlays are 1 to 5 |
 | `?cannot load the program's file` (X16) | the loader did not find `name.non` on drive 8 beside `name.prg` |
 | `?cannot load the program's overlays` (C64, C128, MEGA65) | the same, at the first call into an overlay |
 | `?overlays need a ram expansion unit` (C64, C128) | no REU answers |
@@ -455,6 +573,16 @@ xmega65 -8 game.d81 -prg game.prg
 
 (`x128` takes the same options as `x64sc`.)
 
+A Spectrum's tape file needs an emulator that is set to a 128, a +2 or a +3
+and loads the tape as the machine would (not one that puts the first block
+into memory itself): the program reads the rest of the tape.  In MAME:
+
+```
+mame specpls2 -cassette game.tap
+```
+
+and ENTER at the menu (the tape loader), then start the tape.
+
 ## What is not there yet
 
 - An overlay larger than its window, and a window of another size than the
@@ -464,3 +592,5 @@ xmega65 -8 game.d81 -prg game.prg
   MEGA65 has room for sixteen, and a higher number is an error).
 - Another drive than 8 on the X16 and the MEGA65.
 - Overlays in an IR file (`-ir` does not write the directive).
+- On the Z80, any machine but the Spectrum 128 and the Model 4;
+  `-overlayinfo`.

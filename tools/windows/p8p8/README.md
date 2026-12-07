@@ -46,8 +46,17 @@ The command is `p8c`.
   CP/M program and TRS-80 command files with z88dk (its assembler; for a
   program with floats or calls of its C library, its `zcc`).  Files, the
   command line and the I/O ports are there; a clock and `asmsub` are not.
+  On a Model 4 with 128 KB `%overlay 1` and `%overlay 2` put code into the
+  two extra banks, each a file beside the program (docs/OVERLAYS.md).
   The test programs print what they print on the host, in tnylpo and
   trs80gp, and an editor of 30 KB runs on the Model 4.
+  `-target zxspectrum` builds a tape file (`.tap`) for the ZX Spectrum that
+  `LOAD ""` loads and starts: text of 32 by 24 in colours, the keys, the
+  ROM's clock, pixels, the border and the speaker (module `zx`); no files
+  yet.  The test programs print in MAME's Spectrum what they print on the
+  host.  `-target zxspectrum128` is for the 128, the +2 and the +3: code
+  with `%overlay n` is in the RAM banks beyond 64 KB, loaded from the same
+  tape file, and the `zx128` module chooses banks for data.
 - For the 6809 there is a first code generator: `-target coco2` and
   `-target coco3` build a Color Computer program (a DECB file for `LOADM`
   and `EXEC`) with lwasm of lwtools, and `-target sim6809` one for a bare
@@ -114,9 +123,9 @@ together.
 
 The archives of a release hold `bin/p8c` and the library beside it.  Unpack
 one anywhere (`~/.local`, for example) and put its `bin` in your `PATH`.
-The tools `p8size` and `p8fmt` are in `bin` too; they are Python scripts and
-need a Python 3 (on Windows `p8size.cmd` and `p8fmt.cmd` run them with the
-`python` of the `PATH`).
+The tools `p8size`, `p8fmt` and `p8m65assets` are in `bin` too; they are
+Python scripts and need a Python 3 (on Windows `p8size.cmd`, `p8fmt.cmd` and
+`p8m65assets.cmd` run them with the `python` of the `PATH`).
 What else you need depends on what you build:
 
 | To build | You need |
@@ -389,7 +398,7 @@ Options p8p8 has that the reference compiler does not:
 | `-noimage` | on a machine whose program file is the image of a whole cartridge (the GameTank: a 2 MB `.gtr`): write the program alone (a `.bin`) |
 | `-nooverlays` | take no notice of `%overlay`: the program is built in one piece, as on a machine without overlays |
 | `-overlayinfo` | after a 6502 program is built: every block (and the larger subroutines of the ones that stay) with its bytes and whether it could go into an overlay, or why not |
-| `-meminfo` | after a 6502 program is built: what it takes of main memory and of each overlay, and what is left (`-verbose` prints this too) |
+| `-meminfo` | after a 6502 or Z80 program is built: what it takes of main memory and of each overlay, and what is left (`-verbose` prints this too) |
 | `-floats auto\|hard\|soft` | on an 8086 machine (`dos`, `dosexe`): the float arithmetic with the 8087's instructions alone (`hard`), without them (`soft`), or both, with the program looking for an 8087 when it starts (`auto`, which the targets have without the option).  On a 68000 machine: `soft` is p8p8's float routines, which need no FPU (what `amiga500` and `atarist` have without the option), `hard` the FPU's instructions (what `amiga1200` and `qemu68k` have; on `amiga500` a program for a 68020 with an FPU, as upstream builds it; an error on `atarist`); no `auto` there yet.  An error on another target.  p8p8's own |
 | `-map` | after a program is built by one of p8p8's code generators (6502 family, Z80, 6809, 68000, 8086): its map, `name.p8map`, with the address and the bytes of every block, subroutine and variable.  `p8size` reads it (see below) |
 | `-libpath` | print the library directory that is used |
@@ -494,6 +503,24 @@ it again must change nothing.  If either fails the file is left as it was
 and the exit code is 123.  A file that it cannot read as Prog8 is left
 alone too (exit code 2).
 
+## Pictures and sounds for the MEGA65: `p8m65assets`
+
+`p8m65assets` (`tools/p8m65assets.py`, a Python script; `make install` puts
+it beside `p8c`) makes what the MEGA65's library modules take out of PNG and
+WAV files: tiles with their map and colours, sheets for the picture of
+pixels, the machine's 16 colour sprites, and 8 bit samples.
+
+```
+p8m65assets tiles  arena.png  -o arena      # arena.tiles, arena.map, arena.pal
+p8m65assets sheet  ships.png  -o ships      # ships.sheet, ships.pal
+p8m65assets sprite player.png -o player --height 21
+p8m65assets sample shot.wav   -o shot.raw --rate 8000
+```
+
+`p8m65assets --help` describes the formats and how the colours are numbered;
+[lib/docs/mega65_sdk.md](lib/docs/mega65_sdk.md) (section 5.14) shows the
+files in a program.
+
 ## When something goes wrong
 
 If p8c rejects a program it should accept, builds one that misbehaves, or
@@ -551,6 +578,8 @@ suites need 64tass, x16emu and VICE as well.
 | `make emucmp`, `make emucmp64` | programs built by both compilers print the same in x16emu and in VICE |
 | `make emucmp816`, `make emucmp64816` | the same with p8p8's 65816 code, in `x16emu -c816` and VICE's `xscpu64` |
 | `make emucmp65` | programs for the MEGA65 print the same as 6502 code and as 45GS02 code, in xmega65 |
+| `make m65lib` | the MEGA65's own library modules (`tests/m65lib/`): interrupts, `textio` in each of the KERNAL's screens, the frame, DMA jobs, tiles and scrolling, colours, sprites, input, the picture of pixels with its text and clipping, the song player, the game loop's wait, files, collisions, fades, saved data, which machine |
+| `make m65assets` | `p8m65assets` (python3): pictures and a sound converted for the MEGA65, and what it refuses |
 | `make farcheck` | memory beyond 64 KB on the X16's 65816, the SuperCPU and the MEGA65: the addressing modes by hand, the compiler's code and the library's |
 | `make overlaycheck` | programs with overlays (`%overlay n`), with their loader, in x16emu |
 | `make z80cmp`, `make z80ref` | programs built for CP/M print in tnylpo what they print on the host, and what `prog8c-llvm`'s CP/M build prints |
@@ -559,6 +588,9 @@ suites need 64tass, x16emu and VICE as well.
 | `make a2prodos A2PRODOS=image` | the `prodos` target's file routines, run in bobbin with ProDOS started from a copy of the image |
 | `make a2cmp` | the Apple II target: the programs built for it by the reference compiler and by `p8c`, both run in bobbin, what they print compared; and the text screen's routines |
 | `make trs80cmp`, `make trs80cmp3`, `make trs80cmp4` | the same programs on a TRS-80 Model I, III and 4 in trs80gp (`TRS80GP` names the emulator), against the host |
+| `make zxcmp`, `make zxscreen` | the same programs on a ZX Spectrum in MAME (without a window; `ZX_ROMS` names the directory in which MAME finds `spectrum/spectrum.rom`, which does not come with p8p8), loaded from their tape files with `LOAD ""`, against the host; and the screen, colours, pixels and clock of the target |
+| `make m4overlay` | programs with overlays on a TRS-80 Model 4 with 128 KB, run from a disk in trs80gp with their overlay files, and what they say without the banks or the files |
+| `make zx128cmp`, `make zxoverlay` | the same programs built for `zxspectrum128` on MAME's +2 (`specpls2`, whose ROMs `ZX_ROMS` must have too), and programs with overlays in its RAM banks |
 | `make z80sys`, `make trs80sys`, `make trs80dos`, `make trs80screen` | on the Z80 machines: the command line and files, the DOS still working after a program has ended, and the screen routines |
 | `make doscmp`, `make dosexecmp` | programs built for MS-DOS as `.COM` and as `.EXE` files print in DOSBox-X (an emulated 8086, without a window) what they print on the host |
 | `make dossoftcmp`, `make dosnofpucmp` | the same with the float routines that use no 8087, and the programs with floats on a machine without one |

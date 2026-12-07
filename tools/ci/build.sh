@@ -28,8 +28,8 @@
 # are compared below, and differ when their 6502 code does.
 set -eu
 
-P8P8_VERSION=0.9.1
-P8P8_SHA256=78d9a49fe0f12f3e147f1a56056ac0b61d5b87708cf2fc36798ab9d4c4ae29cc
+P8P8_VERSION=0.10.0
+P8P8_SHA256=fa7a01f3a87bfa8403f765d48f9781cbdcb76bac9aa44c4b20c663d258f6aafb
 
 upstream="${RUNNER_TEMP:-/tmp}/p8p8"
 mkdir -p "$upstream"
@@ -58,13 +58,9 @@ make PCC="$pcc" test-genesis
 test -s build/genesis/rail_gunner.gen
 sha256sum build/genesis/rail_gunner.gen
 
-# The MEGA65 port uses library routines added after p8p8 0.9.1.
-mega65_commit=96ab0cac438dd45456ab84e94cc3623499b94886
-mega65_lib="$upstream/mega65-$mega65_commit"
-mkdir -p "$mega65_lib"
-git -C "$mega65_lib" init -q
-git -C "$mega65_lib" fetch -q --depth=1 https://github.com/gillham/p8p8-lib.git "$mega65_commit"
-git -C "$mega65_lib" checkout -q --detach "$mega65_commit"
-make PCC="$compiler/bin/p8c -lib $mega65_lib" mega65
+# The MEGA65 version (mega65_tiles.seen() and mega65_audio.release() are
+# in p8p8's library from 0.10.0 on) and the C64 version.
+make PCC="$pcc" mega65 test-c64
 test -s build/mega65/railgunner.prg
-sha256sum build/mega65/railgunner.prg
+test -s build/c64/railgunner64.prg
+sha256sum build/mega65/railgunner.prg build/c64/railgunner64.prg

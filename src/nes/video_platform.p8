@@ -75,6 +75,7 @@ video {
     const ubyte COLUMNS = 30        ; the grid's width, which is the arena's
     const bool DRAWS_DRONES = true  ; drawDrones() here, not the game's loop
     const bool SHOTS_ARE_SPRITES = true     ; and drawShots()
+    const bool HALF_PICTURES = false       ; a picture every tick (the C64 draws one every other tick)
 
     const ubyte TOP = 3             ; the rows of the grid that are cells: 3 to 27
     const ubyte ROWS = 25
