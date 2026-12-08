@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
-"""Does this p8c have what the NES, the SNES or the MEGA65 version needs?
+"""Does this p8c have what the GameTank, the NES, the SNES or the MEGA65 version needs?
 
-    python3 tools/check_library.py nes|snes|mega65 [p8c and its arguments]
+    python3 tools/check_library.py gametank|nes|snes|mega65 [p8c and its arguments]
 
 The NES version uses nes.on_vblank and nes.save, the SNES version the snes
 target with snes.map_changed, snes.font and the snessave module: all of
 them p8p8 has from 0.8.0 on.  The MEGA65 version needs mega65_tiles.seen(),
-which shows 30 rows, and mega65_audio.release() (both from p8p8 0.10.0 on).  A build between releases has the number of
+which shows 30 rows, and mega65_audio.release() (both from p8p8 0.10.0 on).
+The GameTank version saves in two banks (191 and 254) and asks
+gametank.save_bank() which one a sector is in (from p8p8 0.11.1 on).  A build
+between releases has the number of
 the one before, so this looks in the library that p8c
 names, or that its -lib argument does.  It fails with a line that says what
-is missing; `make nes`, `make snes` and `make mega65` run it first, and CI asks it whether
+is missing; `make`, `make nes`, `make snes` and `make mega65` run it first, and CI asks it whether
 the two can be built at all.
 """
 import re
@@ -18,6 +21,7 @@ import sys
 from pathlib import Path
 
 NEEDS = {
+    "gametank": [("gametank/gametank_persist.p8", "sub save_bank")],
     "nes": [("nes/syslib.p8", "on_vblank"), ("nes/syslib.p8", "save = $7f00"), ("nesmmc1/target.properties", "")],
     "snes": [("snes/syslib.p8", "map_changed"), ("snes/syslib.p8", "sub font"), ("snes/snessave.p8", "")],
     "mega65": [("mega65/mega65_tiles.p8", "sub seen"), ("mega65/mega65_input.p8", ""), ("mega65/mega65_audio.p8", "sub release")],

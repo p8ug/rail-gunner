@@ -20,7 +20,10 @@ banks {
     const ubyte GAME = 128          ; the game and what it calls every frame
     const ubyte PAGES = 129         ; the pages of text, the high scores
     const ubyte ASSETS = 130        ; sprite sheets, the song, the sound effects
-    ; 254 is where the high scores are saved: nothing else may be there
+    ; The high scores are saved in bank 191 ($8000-$9fff, slot 0) and bank 254
+    ; ($a000-$bfff, slot 1), and an erase of one of them clears 158, 188, 189,
+    ; 190 or 222 too on one kind of cartridge or the other: nothing else may be
+    ; in those seven banks (the library's gametank_persist says why)
 }
 
 target {
@@ -37,13 +40,14 @@ target {
 
     ; The address of the last used record of a save sector, or 0 when the
     ; sector is empty.  A record is stride bytes, and its first byte is $ff
-    ; as long as it is free.  This reads another bank of the cartridge, so
-    ; it has to be here in the fixed bank, not in a bank itself.
+    ; as long as it is free.  This reads another bank of the cartridge (the
+    ; sector's: gametank.save_bank()), so it has to be here in the fixed bank,
+    ; not in a bank itself.
     sub lastRecord(uword sector, ubyte stride) -> uword {
         uword found = 0
         uword at = sector
         gametank.push_rom_bank()
-        gametank.change_rom_bank(gametank.BANK_SAVE)
+        gametank.change_rom_bank(gametank.save_bank(sector))
         while at < sector + gametank.SAVE_SECTOR_SIZE and @(at) != $ff {
             found = at
             at += stride

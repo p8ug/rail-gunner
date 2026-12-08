@@ -1,17 +1,18 @@
 # GameTank game development in Prog8: SDK reference
 
-This is the reference for writing a GameTank game in Prog8 with the library
-in `lib/targets/gametank/`.  That library holds Prog8 versions of the
+This is the reference for writing a GameTank game in Prog8 with p8p8 (`p8c`)
+and the library in `targets/gametank/`.  That library holds Prog8 versions of the
 GameTank C SDK (`gametank_sdk/src/gt/`), with the C SDK's names.  Use only
 what is described here; do not write C, and do not call the C SDK.
 
 Read the `prog8-coder` skill for the Prog8 language itself.  This file
 only adds what is specific to the GameTank.
 
-Everything here was tested in a headless GameTank emulator, not on real
-hardware.  "Not tested" is said where it applies.  This repository has such
-an emulator: `tools/gametank/gth.cpp`, driven by `tools/gametank/gt.py`
-(`make build/gth`; `make test` uses it).
+Everything here was tested in a headless GameTank emulator; section 10 has
+what a console showed that the emulators did not.  "Not tested" is said
+where it applies.  The game [Rail Gunner](https://github.com/p8ug/rail-gunner),
+which this file was written for, has such an emulator in its sources
+(`tools/gametank/gth.cpp`), and is a whole game to read.
 
 ## 1. The machine in one page
 
@@ -38,8 +39,10 @@ black whatever its hue.
 
 ### 2.1 Skeleton
 
-Every GameTank program starts like this.  `%memtop $fd00` and
-`%option romable` are required: the program runs from ROM.
+Every GameTank program starts like this.  The program runs from ROM and
+ends below `$fd00`, where the startup code is: the target file says both
+since p8c 0.7.1, so `%memtop $fd00` and `%option romable` are not needed
+any more.  The two lines do no harm, and an older p8c needs them.
 
 ```prog8
 ; file: skeleton.p8
@@ -59,7 +62,8 @@ main {
 
     sub start() {
         gametank.sdk_init()                 ; the GameTank logo and jingle (about 3 seconds)
-        gametank.init_graphics()            ; the blitter's settings for drawing
+        gametank.init_graphics()            ; the blitter's settings for drawing, as at the start
+                                            ;   (sdk_init made them too, and the logo used them)
         gametank.init_music()
         gametank.text_init()
         void gametank.text_load_font()
@@ -103,8 +107,6 @@ GameTankEmulator build/game.gtr
 - The result is `build/game.gtr`, the image of the whole 2 MB cartridge.
 - `-meminfo` prints how full the fixed bank is.  Read it after every build.
 - `-asmlist` writes `build/game.list`, with the address of every variable.
-- The `Makefile` does not know the files of the library: run `make clean`
-  after a change in `lib/`.
 
 ### 2.3 Space
 
@@ -338,6 +340,10 @@ if gametank.player1_new_buttons & gametank.INPUT_MASK_A != 0 {
 }
 ```
 
+The first `update_inputs()` of a program reports nothing as new: what is
+held then was not pressed in that frame.  (The C SDK reports every button
+that is held at the first call as pressed.)
+
 **A port with no gamepad in it reads as every button held down** on a
 console: `player2_buttons` is `$3f3c` (`INPUT_MASK_ALL_KEYS`) when only
 port 1 is used.  GameTankEmulator gives 0 there.  So do not combine the two
@@ -391,23 +397,36 @@ effects in a bank other than 255.
 
 ### 5.3 Saving (module `gametank_persist`)
 
-The saves are in ROM bank 254.  Never put anything else there.
+There are two save sectors of 8,192 bytes, each in a ROM bank of its own:
+`SAVE_SECTOR1` is `$8000-$9fff` of bank 191 and `SAVE_SECTOR2` is
+`$a000-$bfff` of bank 254.  The routines choose the bank by the address.
+**Seven banks are not for the game**: 191 and 254 are the saves', and 158,
+188, 189, 190 and 222 must stay empty, because an erase takes some of them
+with it (section 6).
 
 | Routine | What it does |
 |---------|--------------|
 | `gametank.save_write(&data, dest, count) -> bool` | Write `count` bytes (1-255) from RAM to `dest`; true when they are there |
-| `gametank.save_read(src, &data, count)` | Copy `count` bytes from the save bank to RAM |
-| `gametank.clear_save_sector()` | Erase `$8000-$9fff`: all `$ff` again |
-| `gametank.clear_save_sector2()` | Erase `$a000-$bfff` |
+| `gametank.save_read(src, &data, count)` | Copy `count` bytes from a save sector to RAM |
+| `gametank.clear_save_sector()` | Erase the first sector: all `$ff` again |
+| `gametank.clear_save_sector2()` | Erase the second sector |
 | `gametank.save_erase(sector) -> bool` | The same, with a result |
+| `gametank.save_bank(address) -> ubyte` | The bank that address is in: `BANK_SAVE1` (191) below `$a000`, `BANK_SAVE2` (254) from there |
 
 - `dest` and `src` are addresses from `gametank.SAVE_SECTOR1` (`$8000`) or
-  `gametank.SAVE_SECTOR2` (`$a000`); each sector is 8,192 bytes.
+  `gametank.SAVE_SECTOR2` (`$a000`).  What one call writes or reads is in
+  one sector.
 - **A byte can be written once.**  Writing only changes 1 bits to 0, and a
   new cartridge is all `$ff`.  To write the same place again, erase the
   whole sector first.
-- An erase stops the game, on real hardware probably for a second or so
+- An erase stops the game, on real hardware for a second or so
   (the emulator does it at once).  Do it on a menu screen, not during play.
+- Erasing one sector leaves the other as it is, on both kinds of cartridge
+  and in the emulators.  A program that reads the saves itself changes to
+  `gametank.save_bank(address)` first: there is no single save bank.
+- Up to p8p8 0.11.0 both sectors were in bank 254, as the C SDK's one is.
+  A program built now does not find a first sector that an older build
+  saved there.
 - What is written must be in RAM.
 
 ```prog8
@@ -444,9 +463,28 @@ main {
 
 | Banks | Use |
 |-------|-----|
-| 128-253 | The game's code and data |
-| 254 | Saves only |
+| 128-253 but for those below | The game's code and data |
+| 158, 188, 189, 190, 222 | Nothing: an erase of a save clears them on one kind of cartridge or the other |
+| 191, 254 | Saves only |
 | 255 | The main program (fixed bank) |
+
+A sector is what an erase of flash clears, and which banks are a sector
+depends on the cartridge: the two kinds give the chip the seven bits of the
+bank number in opposite orders.  A program cannot find out which it is in.
+
+| Sector | Cartridge "v2" | Cartridge "v2 MSB", and the emulators |
+|--------|----------------|----------------------------------------|
+| 16 KB | bank 255 | bank 255 |
+| two of 8 KB | the halves of bank 191 | the halves of bank 254 |
+| 32 KB | banks 159 and 223 | banks 252 and 253 |
+| 64 KB each | n, n+32, n+64, n+96 for n from 128 to 158: 128 160 192 224, ... 158 190 222 254 | every four banks that follow each other: 128 to 131, ... 188 to 191, ... 248 to 251 |
+
+The "v2" column was seen on a console; the other is what the emulators do
+and what the cartridge's maker says of the new one.  So the first save
+sector (in bank 191) is erased as 8 KB on a "v2" and as banks 188 to 191 on
+a "v2 MSB", and the second (in bank 254) as banks 158, 190, 222 and 254 on a
+"v2" and as 8 KB on a "v2 MSB": never one with the other.  A program that
+erases anywhere else has to count with both columns.
 
 ### 6.1 Reading data from a bank
 
@@ -460,6 +498,17 @@ gametank.change_rom_bank(131)
 value = @(address)                  ; an address in $8000-$bfff
 gametank.pop_rom_bank()             ; and back
 ```
+
+A switch to the bank that is there already costs 12 cycles; any other
+about 170.  The routine (`cartbank`) knows the bank from its copy at `$01`,
+so:
+
+- never write `$01`;
+- do not switch banks in an interrupt handler: the main program may be half
+  way through a switch of its own;
+- a program that does change the RAM bank (rule 9 says not to) has another
+  `$01` there: in assembly, `jsr cartbank.always` with the bank in A sets
+  the bank without looking at the copy.
 
 ### 6.2 Putting data in a bank
 
@@ -549,6 +598,7 @@ Put the files next to the Prog8 module that includes them.
 | The game hangs at a blit | `await_drawing()` after a blit of fewer than 5 pixels in direct mode: a note in the library says that GameTankEmulator may not signal its end |
 | The game runs at half speed | A frame takes more than 59,600 cycles: fewer or smaller blits |
 | A save reads back wrong | The place was written before without an erase |
+| The other save, or a level, is gone after saving | An erase took more than was meant: something is in bank 158, 188, 189, 190 or 222, or the program erases in a bank of its own choosing (sections 5.3 and 6) |
 | No sound | No `tick_music()` every frame; or no `init_audio_coprocessor()` (without `sdk_init()`) |
 
 To look inside a running game: `build/game.list` has the address of every
@@ -556,7 +606,9 @@ variable, and an emulator's memory view shows RAM.
 
 ## 10. Found while porting Rail Gunner
 
-Each of these was seen with p8c 0.6.1-dev; `src/gametank/` has the code.
+Each of these was seen with p8c 0.6.1-dev; `src/gametank/` of
+[Rail Gunner](https://github.com/p8ug/rail-gunner) has the code that is
+named here (`gfx.blitBegin` and the others).
 
 - **`%memtop` only counts in the main file.**  In an imported module it is
   ignored.  `%option romable` does work from an imported module, so a
@@ -605,12 +657,17 @@ Each of these was seen with p8c 0.6.1-dev; `src/gametank/` has the code.
     Without `VIA1DDRA = %00000111` before the first bank change every bank
     reads as `$ff`: the logo plays (fixed bank), then a black screen at the
     first call into a bank.  p8p8's `startup.asm` sets it now; an older
-    one did not.  `gth` knows the direction register, so `make test` fails
-    without it.
+    one did not.
   - An empty gamepad port reads as all buttons held: section 5.1.
   - Flash that another program saved to is not `$ff`: check what is read
     from the save bank before using it as a length or an index.
-  - `make debug` builds a cartridge that shows how far it got, what the
-    banks read as and what the gamepads report
-    (`src/gametank/debug/dbg.p8`).  Writing the whole 2 MB image to a
+  - The flash's sectors were not where the emulators have them (section 6):
+    an erase in bank 254 cleared both halves of that bank and banks 158,
+    190 and 222, and the same program kept its second save in every
+    emulator.  That was a "v2" cartridge; a "v2 MSB" is as the emulators
+    are.  The erase and write routines themselves (run from RAM, the
+    interrupts off, the wait for the chip) worked as they are.
+  - Rail Gunner's `make debug` builds a cartridge that shows how far it got,
+    what the banks read as and what the gamepads report
+    (its `src/gametank/debug/dbg.p8`): a pattern worth copying.  Writing the whole 2 MB image to a
     cartridge is slow, so put several questions in one debug build.
