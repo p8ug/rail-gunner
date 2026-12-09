@@ -228,10 +228,10 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
   `p8c` runs on: macOS, Linux and Windows have been tried.  It is p8p8's
   `host` target, which draws, plays sound and reads the keyboard and
   controllers through SDL2.  It is not part of `make`, `make check` or
-  `make test`, and neither CI nor a release builds it yet.  It needs
+  `make test`. The desktop CI jobs build, test and package it. It needs
   p8p8 0.11.1 or later (`tools/check_library.py host` looks, and
   `make host` stops without the target) and SDL2 (`brew install sdl2`,
-  `apt install libsdl2-dev`; on Windows the VC development package where
+  `apt install clang libsdl2-dev`; on Windows the VC development package where
   `SDL2_DIR` says, and `make` copies `SDL2.dll` beside the program).
   `BUILD.md`, "Host", has more.
 - Read `.context/host_sdk.md` before changing it.
@@ -416,8 +416,8 @@ for its speed, pause, the end of a game and the saved scores.
 - CI (`tools/ci/build.sh`, for every pull request and release) runs
   `make check test` and `make test-nes test-snes test-genesis`, and fails
   when the NES, the SNES or the Genesis image is not built.  It has no
-  emulator: the SNES and the Genesis version are only built there, and
-  the host version is not built at all.  CI does not replace `make test-snes` with MAME, the speed
+  emulator: the SNES and Genesis versions are only built there. Desktop jobs
+  run `make host test-host` on Linux, macOS and Windows. CI does not replace `make test-snes` with MAME, the speed
   measurements or playing the game.
 
 Ask before changing any of the tests.
