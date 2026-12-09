@@ -1,0 +1,92 @@
+name: Build desktop editions
+on:
+  workflow_call:
+    inputs:
+      ref:
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            platform: Linux-x86_64
+          - runner: macos-15
+            platform: macOS-arm64
+          - runner: windows-2022
+            platform: Windows-x86_64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+
+      - name: Build and test on Linux
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang libsdl2-dev
+          make PCC="$PWD/tools/linux/p8p8/bin/p8c -lib $PWD/tools/linux/p8p8/lib/p8p8" host test-host
+
+      - name: Build and test on macOS
+        if: runner.os == 'macOS'
+        run: |
+          test "$(uname -m)" = arm64
+          brew install sdl2
+          archive=p8p8-0.11.1-darwin-arm64.tar.gz
+          curl -fsSL --retry 3 "https://github.com/gillham/p8p8/releases/download/v0.11.1/$archive" -o "$RUNNER_TEMP/$archive"
+          echo "d9e8187779e21ce09dcdb4ad244a43c1866058353bedf88b367886624e222053  $RUNNER_TEMP/$archive" | shasum -a 256 -c
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP"
+          compiler="$RUNNER_TEMP/p8p8-0.11.1-darwin-arm64"
+          make PCC="$compiler/bin/p8c -lib $compiler/lib/p8p8" host test-host
+
+      - name: Build and test on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          if (-not (Get-Command make -ErrorAction SilentlyContinue)) {
+            choco install make --yes --no-progress
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          $archive = Join-Path $env:RUNNER_TEMP SDL2.zip
+          curl.exe -fsSL --retry 3 https://github.com/libsdl-org/SDL/releases/download/release-2.32.10/SDL2-devel-2.32.10-VC.zip -o $archive
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne 'af347939395a58b365846aaea27391e69f9ec9d4dd650d6ac40802159b418a6e') {
+            throw 'SDL2 archive checksum mismatch'
+          }
+          Expand-Archive -Path $archive -DestinationPath $env:RUNNER_TEMP
+          $env:SDL2_DIR = Join-Path $env:RUNNER_TEMP SDL2-2.32.10
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $vs) { throw 'Visual C++ build tools are missing' }
+          $batch = Join-Path $env:RUNNER_TEMP build-host.cmd
+          @"
+          @echo off
+          call "$vs\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          set "PATH=%CD%\tools\windows\p8p8\bin;%PATH%"
+          make SHELL=cmd.exe host test-host
+          "@ | Set-Content -Encoding ascii $batch
+          & cmd.exe /d /c $batch
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $files = 'build/host/rail_gunner.exe','build/host/SDL2.dll','LICENSE','docs/Host-Version.md'
+          Compress-Archive -Path $files -DestinationPath Rail-Gunner-Windows-x86_64.zip
+
+      - name: Package the Unix executable and guide
+        if: runner.os != 'Windows'
+        env:
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          cp LICENSE docs/Host-Version.md build/host/
+          cd build/host
+          zip -q "../../Rail-Gunner-$PLATFORM.zip" rail_gunner LICENSE Host-Version.md
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ matrix.platform }}
+          path: Rail-Gunner-${{ matrix.platform }}.zip
+          if-no-files-found: error

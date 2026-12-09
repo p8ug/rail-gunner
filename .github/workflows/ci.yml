@@ -34,3 +34,8 @@ jobs:
 
       - name: Build and test
         run: sh tools/ci/build.sh
+
+  desktop:
+    uses: ./.github/workflows/host.yml
+    with:
+      ref: ${{ github.sha }}

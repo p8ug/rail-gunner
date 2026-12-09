@@ -15,7 +15,15 @@ permissions:
   contents: write
 
 jobs:
+  desktop:
+    uses: ./.github/workflows/host.yml
+    permissions:
+      contents: read
+    with:
+      ref: refs/tags/${{ inputs.tag || github.ref_name }}
+
   package:
+    needs: desktop
     if: github.ref_name != 'v1.0.0'
     runs-on: ubuntu-24.04
     env:
@@ -62,7 +70,24 @@ jobs:
           git archive --format=zip --prefix="$stem-Build/" --output="assets/$stem-Build.zip" HEAD
           unzip -tq "assets/$stem.zip"
           unzip -tq "assets/$stem-Build.zip"
-          (cd assets && sha256sum ./* > ../SHA256SUMS && mv ../SHA256SUMS .)
+
+      - name: Download desktop packages
+        uses: actions/download-artifact@v4
+        with:
+          pattern: desktop-*
+          path: assets
+          merge-multiple: true
+
+      - name: Verify and checksum all packages
+        run: |
+          stem="Rail-Gunner-${VERSION_TAG#v}"
+          cd assets
+          for platform in Linux-x86_64 macOS-arm64 Windows-x86_64; do
+            mv "Rail-Gunner-$platform.zip" "$stem-$platform.zip"
+            unzip -tq "$stem-$platform.zip"
+          done
+          sha256sum ./* > ../SHA256SUMS
+          mv ../SHA256SUMS .
 
       - name: Create GitHub release
         env:

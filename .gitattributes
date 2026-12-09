@@ -1,0 +1,2 @@
+# Windows compares this fixture with LF output using fc /b.
+tests/expected/host.txt text eol=lf

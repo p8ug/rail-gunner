@@ -5,4 +5,6 @@ Rail Gunner is a grid shooter for Commander X16, GameTank, NES, SNES, Sega Genes
 - [Player Guide](https://github.com/p8ug/rail-gunner/wiki/Player-Guide) covers setup, controls, weapons, and hazards.
 - [Developer Guide](https://github.com/p8ug/rail-gunner/wiki/Developer-Guide) covers offline builds, the code layout, and testing.
 - [What Prog8 Made Easier](https://github.com/p8ug/rail-gunner/wiki/What-Prog8-Made-Easier) describes where the language saved work and where the game uses assembly.
-- [Rail Gunner 1.6.1 for all seven native platforms and AnteREPL](https://github.com/p8ug/rail-gunner/releases/tag/v1.6.1) and [bug reports](https://github.com/p8ug/rail-gunner/issues) are in the source repository.
+- [Rail Gunner 1.7.0 for all seven native platforms and AnteREPL](https://github.com/p8ug/rail-gunner/releases/tag/v1.7.0) and [bug reports](https://github.com/p8ug/rail-gunner/issues) are in the source repository.
+
+- [Desktop edition for Windows, Linux, and Apple Silicon macOS](https://github.com/p8ug/rail-gunner/blob/v1.7.0/docs/Host-Version.md)

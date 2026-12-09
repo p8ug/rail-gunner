@@ -1,6 +1,6 @@
 # Player guide
 
-Download [RAILGUN.PRG for Commander X16](https://github.com/p8ug/rail-gunner/releases/download/v1.6.1/RAILGUN.PRG). On the Commander X16, put it on writable storage so the local leaderboard can save.
+Download [RAILGUN.PRG for Commander X16](https://github.com/p8ug/rail-gunner/releases/download/v1.7.0/RAILGUN.PRG). On the Commander X16, put it on writable storage so the local leaderboard can save.
 
 ```basic
 LOAD"RAILGUN.PRG",8,1
@@ -20,22 +20,22 @@ x16emu -c02 -mhz 8 -ram 512 -joy1 -prg RAILGUN.PRG -run -scale 2
 | Pause or resume | Enter | Start |
 | Return, or quit from the title screen | Esc | Select |
 
-For GameTank, download [rail_gunner.gtr](https://github.com/p8ug/rail-gunner/releases/download/v1.6.1/rail_gunner.gtr) and open it in [GameTankEmulator](https://github.com/clydeshaffer/GameTankEmulator). On original hardware use [rail_gunner-flash.gtr](https://github.com/p8ug/rail-gunner/releases/download/v1.6.1/rail_gunner-flash.gtr) with the GameTank loader (`gtld`) and plug a gamepad into port 1. The D-pad moves, A or B fires and opens a menu item, Start pauses, and C goes back. High scores save to the cartridge. The first save slot moved in 1.6.1. When upgrading, an older table may load from the second slot, or the leaderboard may be empty.
+For GameTank, download [rail_gunner.gtr](https://github.com/p8ug/rail-gunner/releases/download/v1.7.0/rail_gunner.gtr) and open it in [GameTankEmulator](https://github.com/clydeshaffer/GameTankEmulator). On original hardware use [rail_gunner-flash.gtr](https://github.com/p8ug/rail-gunner/releases/download/v1.7.0/rail_gunner-flash.gtr) with the GameTank loader (`gtld`) and plug a gamepad into port 1. The D-pad moves, A or B fires and opens a menu item, Start pauses, and C goes back. High scores save to the cartridge. The first save slot moved in 1.6.1. When upgrading, an older table may load from the second slot, or the leaderboard may be empty.
 
 On NES and SNES, open the cartridge image in an emulator for that system. Both versions save high scores to cartridge RAM. Keep the emulator’s save file between sessions.
 
 | Platform and download | Move | Fire or select | Pause | Go back |
 |---|---|---|---|---|
-| [NES MMC1 image](https://github.com/p8ug/rail-gunner/releases/download/v1.6.1/rail_gunner.nes) | D-pad | A or B | Start | Select |
-| [SNES LoROM image](https://github.com/p8ug/rail-gunner/releases/download/v1.6.1/rail_gunner.sfc) | D-pad | B, A, or Y | Start | Select |
+| [NES MMC1 image](https://github.com/p8ug/rail-gunner/releases/download/v1.7.0/rail_gunner.nes) | D-pad | A or B | Start | Select |
+| [SNES LoROM image](https://github.com/p8ug/rail-gunner/releases/download/v1.7.0/rail_gunner.sfc) | D-pad | B, A, or Y | Start | Select |
 
-The NES and SNES arenas have 28 playable columns. Trains reach the rails sooner, and Rule 30 and Rule 110 grow 11 cells across. [NES player notes](https://github.com/p8ug/rail-gunner/blob/v1.6.1/docs/NES-Version.md) · [SNES player notes](https://github.com/p8ug/rail-gunner/blob/v1.6.1/docs/SNES-Version.md)
+The NES and SNES arenas have 28 playable columns. Trains reach the rails sooner, and Rule 30 and Rule 110 grow 11 cells across. [NES player notes](https://github.com/p8ug/rail-gunner/blob/v1.7.0/docs/NES-Version.md) · [SNES player notes](https://github.com/p8ug/rail-gunner/blob/v1.7.0/docs/SNES-Version.md)
 
-Open [rail_gunner.gen](https://github.com/p8ug/rail-gunner/releases/download/v1.6.1/rail_gunner.gen) in a Sega Genesis emulator. Move with the D-pad, fire with A or B, pause with Start, and go back with C. High scores save to cartridge RAM. [Genesis player guide](https://github.com/p8ug/rail-gunner/blob/v1.6.1/docs/Genesis-Version.md)
+Open [rail_gunner.gen](https://github.com/p8ug/rail-gunner/releases/download/v1.7.0/rail_gunner.gen) in a Sega Genesis emulator. Move with the D-pad, fire with A or B, pause with Start, and go back with C. High scores save to cartridge RAM. [Genesis player guide](https://github.com/p8ug/rail-gunner/blob/v1.7.0/docs/Genesis-Version.md)
 
-For MEGA65, download [railgunner.prg](https://github.com/p8ug/rail-gunner/releases/download/v1.6.1/railgunner.prg). Use a joystick in port 2 or the cursor keys. Space, Z, or X fires. Return pauses and C or RUN/STOP goes back. [MEGA65 player guide](https://github.com/p8ug/rail-gunner/blob/v1.6.1/docs/MEGA65-Version.md)
+For MEGA65, download [railgunner.prg](https://github.com/p8ug/rail-gunner/releases/download/v1.7.0/railgunner.prg). Use a joystick in port 2 or the cursor keys. Space, Z, or X fires. Return pauses and C or RUN/STOP goes back. [MEGA65 player guide](https://github.com/p8ug/rail-gunner/blob/v1.7.0/docs/MEGA65-Version.md)
 
-For the Commodore 64, or a C128 in C64 mode, download [railgunner64.prg](https://github.com/p8ug/rail-gunner/releases/download/v1.6.1/railgunner64.prg). Copy it to a disk and type `LOAD "RAILGUNNER64*",8` and `RUN`. [C64 player guide](https://github.com/p8ug/rail-gunner/blob/v1.6.1/docs/C64-Version.md) Use a joystick in port 2 or the cursor keys. Space or Z fires. Return pauses and C or RUN/STOP goes back.
+For the Commodore 64, or a C128 in C64 mode, download [railgunner64.prg](https://github.com/p8ug/rail-gunner/releases/download/v1.7.0/railgunner64.prg). Copy it to a disk and type `LOAD "RAILGUNNER64*",8` and `RUN`. [C64 player guide](https://github.com/p8ug/rail-gunner/blob/v1.7.0/docs/C64-Version.md) Use a joystick in port 2 or the cursor keys. Space or Z fires. Return pauses and C or RUN/STOP goes back.
 
 On the X16, the four dedicated cursor keys move the ship. On the numeric keypad, 8 moves up, 2 down, 4 left, and 6 right. On the X16 the other movement aliases are 1 for up, grave for down, Left Ctrl for left, and 2 for right. Hold Fire for auto-fire. You start with one gun, get two side guns at wave 6, and add the center gun at wave 12. The outward gun cannot fire off the grid.
 
@@ -51,4 +51,8 @@ Use **Starting Wave** to practice later layouts. The local top five includes all
 
 ## AnteREPL terminal edition
 
-Install App::AnteREPL 0.03, download [rail-gunner.bperl](https://github.com/p8ug/rail-gunner/releases/download/v1.6.1/rail-gunner.bperl), and enter `LOAD rail-gunner.bperl` followed by `RUN`.
+Install App::AnteREPL 0.03, download [rail-gunner.bperl](https://github.com/p8ug/rail-gunner/releases/download/v1.7.0/rail-gunner.bperl), and enter `LOAD rail-gunner.bperl` followed by `RUN`.
+
+## Desktop edition
+
+Download the desktop ZIP for Windows x86-64, Linux x86-64, or Apple Silicon macOS. [Downloads](https://github.com/p8ug/rail-gunner/releases/tag/v1.7.0) · [Setup and controls](https://github.com/p8ug/rail-gunner/blob/v1.7.0/docs/Host-Version.md)
