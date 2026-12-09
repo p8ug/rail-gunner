@@ -30,6 +30,9 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
   (`-target nesmmc1`), for the SNES (`-target snes`) and for the Sega
   Genesis (`-target genesis`).  See "The NES version", "The SNES version"
   and "The Genesis version" below. For MEGA65, see [BUILD.md](BUILD.md#mega65).
+  A version that is a program of its own for the computer that `p8c`
+  runs on (`-target host`) is being made too: see "The host version"
+  below.
 - Use upstream p8p8 0.11.1 (`p8c`) and 64tass for all the versions and
   for releases: it is what CI downloads (`tools/ci/build.sh`).  The
   GameTank version needs 0.11.1 (its saves are in banks 191 and 254,
@@ -89,12 +92,13 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
 - `src/game.p8` has no assembly.  The routines of the game that are
   assembly on a 6502 (looking for what is in a cell, erasing what moves,
   a blast's targets) are the block `hot` in `src/6502/game_hot.p8`, and
-  the same routines in Prog8 in `src/68000/game_hot.p8`, for the Genesis.
+  the same routines in Prog8 in `src/68000/game_hot.p8`, for the Genesis
+  and the host version.
   A change to one needs its counterpart in the other.
 - An address is not 16 bits on every machine: a parameter that takes
   `&array` is `^^ubyte`, not `uword` (16 bits on a 6502, 32 on the 68000).
 - A change to `src/game.p8` or `src/scores.p8` changes both versions (and
-  the NES, SNES and Genesis versions: `make nes snes genesis`): build and
+  the NES, SNES, Genesis and host versions: `make nes snes genesis host`): build and
   check both.  Assembly there names the virtual registers
   (`cx16.r0L`), never their addresses, which differ between the machines.
 - On the GameTank the game is in a bank of the cartridge
@@ -217,6 +221,35 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
   divide.  `tools/genesis/hear.py` compares MAME's recording with the MIDI.
 - `make test-genesis` runs its tests: see "Testing" below.
 
+## The host version
+
+- `make host` builds `build/host/rail_gunner` (`rail_gunner.exe` on
+  Windows), a program of its own with a window for the computer that
+  `p8c` runs on: macOS, Linux and Windows have been tried.  It is p8p8's
+  `host` target, which draws, plays sound and reads the keyboard and
+  controllers through SDL2.  It is not part of `make`, `make check` or
+  `make test`, and neither CI nor a release builds it yet.  It needs
+  p8p8 0.11.1 or later (`tools/check_library.py host` looks, and
+  `make host` stops without the target) and SDL2 (`brew install sdl2`,
+  `apt install libsdl2-dev`; on Windows the VC development package where
+  `SDL2_DIR` says, and `make` copies `SDL2.dll` beside the program).
+  `BUILD.md`, "Host", has more.
+- Read `.context/host_sdk.md` before changing it.
+- It is built with `-srcdirs src:src/host:src/68000`: there is no 6502,
+  so the game's routines come from `src/68000/game_hot.p8`, in Prog8.
+  All of it is Prog8; there is no assembly.
+- The picture is the X16's 40 by 30 cells, on `host_tiles` layers, and
+  the pages are the host's own (`src/host/screens_platform.p8`).  The
+  game draws everything itself: `video.DRAWS_DRONES`,
+  `video.SHOTS_ARE_SPRITES` and `video.HALF_PICTURES` are false.
+- `host.wait_frame()` shows the picture and keeps the 60 frames a
+  second.  Do not call `host.present()` every tick as well: it waits
+  for the screen too, and a game by a script then runs 60 times slower.
+- `src/host/sound_data.p8` is made by `tools/host/make_sound.py`; do
+  not edit it.  The high scores are kept with `host_save`, in the folder
+  that the system has for a program's data.
+- `make test-host` runs its tests: see "Testing" below.
+
 ## Things to keep working
 
 All cellular growth stops at row 24. Conway Life and HighLife start
@@ -273,6 +306,7 @@ already cover.
 | `nes_sdk.md`          |complete|NES game development with the `nes` and `nesmmc1` targets: the PPU, the vertical blank, banks, the save page|
 | `snes_sdk.md`         |complete|SNES game development with the `snes` target: layers, the draw queue and the maps in RAM, sprites, sound, saves, banks|
 | `genesis_sdk.md`      |complete|Genesis game development with the `genesis` target: tiles, layers, sprites, the two sound chips, saves|
+| `host_sdk.md`         |complete|The `host` target: a window, tiles, text, keys and controllers, sound and saves through SDL2, and runs by a script for tests|
 | `life_and_releases.md` |current|Life simulation and rendering constraints, two-platform validation, and release packaging|
 
 Only look in `.context/versions.md` if there is a possible compiler bug.
@@ -284,6 +318,8 @@ Read `.context/nes_sdk.md` before writing or changing the NES version.
 Read `.context/snes_sdk.md` before writing or changing the SNES version.
 
 Read `.context/genesis_sdk.md` before writing or changing the Genesis version.
+
+Read `.context/host_sdk.md` before writing or changing the host version.
 
 ### Finding context
 - When grepping in `.prog8-reference` add `--include=*.p8` to limit the
@@ -346,8 +382,8 @@ saving the high scores to flash.  The output is compared with
   screenshot): the attract demo starts after 12 idle seconds on the title
   page and shows the arena, the HUD and play.
 
-`make test-nes`, `make test-snes` and `make test-genesis` do the same for
-the three versions that are being made, with the checks of
+`make test-nes`, `make test-snes`, `make test-genesis` and `make test-host`
+do the same for the four versions that are being made, with the checks of
 `tests/console_checks.py`, which all share: the pages, the settings, the demo, a game in every mode with a floor
 for its speed, pause, the end of a game and the saved scores.
 
@@ -367,12 +403,21 @@ for its speed, pause, the end of a game and the saved scores.
   program that uses the picture chip in a way that a console does not
   allow and MAME and RetroArch let through.  Its floors for the
   speed are low while the compiler's 68000 code is being made faster.
+- `make test-host` builds the host version with `-O 0`
+  (`build/host-test/`, so that the test can write every variable) and
+  runs `tests/host_test.py`: the same checks, with the program run by
+  p8p8's script of pads and pokes instead of the clock
+  (`P8P8_HOST_SCRIPT`), with no window.  It compares with
+  `tests/expected/host.txt`, which is the same on macOS, Linux and
+  Windows.  About 6 seconds.  It reads the variables' addresses with
+  `nm`; on Windows, from the linker's map.
 - A change to `src/nes/pages.p8`, `screens_platform.p8` or `text.p8`
   changes the pages of the NES and the SNES version: run both.
 - CI (`tools/ci/build.sh`, for every pull request and release) runs
   `make check test` and `make test-nes test-snes test-genesis`, and fails
   when the NES, the SNES or the Genesis image is not built.  It has no
-  emulator: the SNES and the Genesis version are only built there.  CI does not replace `make test-snes` with MAME, the speed
+  emulator: the SNES and the Genesis version are only built there, and
+  the host version is not built at all.  CI does not replace `make test-snes` with MAME, the speed
   measurements or playing the game.
 
 Ask before changing any of the tests.

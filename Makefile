@@ -81,6 +81,13 @@
 #     SID.  x64sc build/c64/railgunner64.prg runs it; tools/c64/c64.py runs
 #     it in VICE and says how fast it is.
 #
+# host:
+#     build/host/rail_gunner: a version for the computer that p8c runs on, a
+#     program of its own with a window (p8p8's host target, through SDL2):
+#     the X16's 40 by 30 cells.  It needs a p8c with the host target and SDL2
+#     (brew install sdl2, apt install libsdl2-dev).  build/host/rail_gunner
+#     runs it.
+#
 # test-nes:
 #     builds the NES version and nth, and runs tests/nes_test.py: the pages,
 #     a game in every mode and its speed, pause, the saved scores, the
@@ -108,6 +115,13 @@
 #     tests on a C64 and on a C128 in C64 mode (whose border runs at
 #     2 MHz), each in VICE, compared with tests/expected/c64.txt.
 #
+# test-host:
+#     builds the host version with -O 0 (build/host-test/rail_gunner, so
+#     that a poke reaches every variable) and runs tests/host_test.py: the
+#     shared checks, by p8p8's script of pads and pokes instead of the
+#     clock, with no window, compared with tests/expected/host.txt.  About
+#     6 seconds.
+#
 # clean:
 #     removes everything in `build/`
 
@@ -117,12 +131,16 @@ ifeq ($(OS),Windows_NT)
     CP = copy
     RM = del /Q
     MD = mkdir
+    NATIVE = $(subst /,\,$(1))
+    PYTHON = py -3
     MV = cmd -c "move"
 else
     CLEAN = rm -fr build/*
     CP = cp -p
     RM = rm -f
     MD = mkdir -p
+    NATIVE = $(1)
+    PYTHON = python3
     MV = mv
 endif
 
@@ -134,6 +152,25 @@ PCCARGSGEN=-srcdirs src:src/genesis:src/68000 -asmlist -target genesis
 PCCARGSSNES=-meminfo -srcdirs src:src/snes:src/nes:src/6502 -asmlist -target snes
 PCCARGSM65=-srcdirs src:src/mega65:src/6502 -asmlist -target mega65
 PCCARGSC64=-srcdirs src:src/c64:src/6502 -asmlist -target c64
+PCCARGSHOST=-srcdirs src:src/host:src/68000 -target host
+
+# The host version on Windows: a program is a .exe, SDL2.dll (of the SDL2
+# that SDL2_DIR names, which p8c also needs) goes beside it, the test reads
+# the addresses from the linker's map (a Windows program has no symbols), and
+# fc compares where there is no diff.
+ifeq ($(OS),Windows_NT)
+    EXE = .exe
+    SDL2_DIR ?= C:\SDL2
+    export SDL2_DIR
+    HOSTDLL = copy /y "$(SDL2_DIR)\lib\x64\SDL2.dll" build\$(1)
+    HOSTMAP = -Xlink -Wl,-map:build/host-test/rail_gunner.map
+    HOSTDIFF = fc /b tests\expected\host.txt build\host_test.txt
+else
+    EXE =
+    HOSTDLL =
+    HOSTMAP =
+    HOSTDIFF = diff tests/expected/host.txt build/host_test.txt
+endif
 
 CX16PRG	= build/cx16/rail_gunner.prg
 GTROM	= build/gametank/rail_gunner.gtr
@@ -143,6 +180,7 @@ SNESROM	= build/snes/rail_gunner.sfc
 GENROM	= build/genesis/rail_gunner.gen
 M65PRG	= build/mega65/railgunner.prg
 C64PRG	= build/c64/railgunner64.prg
+HOSTBIN	= build/host/rail_gunner$(EXE)
 PROGS	= $(CX16PRG) $(GTROM)
 SRCS	= src/rail_gunner.p8
 COMMON	= $(SRCS) src/game.p8 src/scores.p8 src/controls.p8 src/life_field.p8 src/6502/game_hot.p8
@@ -152,12 +190,12 @@ GTSRCS	= $(COMMON) $(wildcard src/gametank/*.*)
 GTH	= build/gth
 CXX	?= c++
 
-.PHONY:	all check test clean run cx16 assets debug nes snes genesis mega65 c64 test-nes test-snes test-genesis test-c64
+.PHONY:	all check test clean run cx16 assets debug nes snes genesis mega65 c64 host test-host test-nes test-snes test-genesis test-c64
 
 all: $(PROGS)
 
-build/cx16 build/gametank build/gametank-debug build/nes build/snes build/genesis build/mega65 build/c64:
-	$(MD) $@
+build/cx16 build/gametank build/gametank-debug build/nes build/snes build/genesis build/mega65 build/c64 build/host build/host-test:
+	$(MD) $(call NATIVE,$@)
 
 $(CX16PRG): $(CX16SRCS) | build/cx16
 	$(PCC) $(PCCARGSCX16) -out build/cx16 $(SRCS)
@@ -216,6 +254,24 @@ c64:	$(C64PRG)
 # directory listing.
 $(C64PRG): $(COMMON) $(wildcard src/c64/*) | build/c64
 	$(PCC) $(PCCARGSC64) -o $(C64PRG) $(SRCS)
+
+host:	$(HOSTBIN)
+
+# The host version: its own directory, then src/68000 (the game's routines
+# that are assembly on a 6502, in Prog8; the host has no 6502).  It needs
+# p8p8's host target and SDL2 (tools/check_library.py).
+$(HOSTBIN): $(SRCS) src/game.p8 src/scores.p8 src/controls.p8 src/life_field.p8 $(wildcard src/host/*) $(wildcard src/68000/*) | build/host
+	@$(PYTHON) tools/check_library.py host $(PCC)
+	$(PCC) $(PCCARGSHOST) -out build/host $(SRCS)
+	$(call HOSTDLL,host)
+
+test-host: $(SRCS) src/game.p8 src/scores.p8 src/controls.p8 src/life_field.p8 $(wildcard src/host/*) $(wildcard src/68000/*) | build/host-test
+	@$(PYTHON) tools/check_library.py host $(PCC)
+	$(PCC) $(PCCARGSHOST) -O 0 $(HOSTMAP) -out build/host-test $(SRCS)
+	$(call HOSTDLL,host-test)
+	$(PYTHON) tests/host_test.py > build/host_test.txt
+	$(HOSTDIFF)
+	@echo all host tests passed
 
 # nth: a NES without a window, for tools/nes
 build/nth: tools/nes/nth.cpp tools/gametank/mos6502/mos6502.cpp | build/nes
