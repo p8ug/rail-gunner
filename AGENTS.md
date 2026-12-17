@@ -32,7 +32,8 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
   and "The Genesis version" below. For MEGA65, see [BUILD.md](BUILD.md#mega65).
   A version that is a program of its own for the computer that `p8c`
   runs on (`-target host`) is being made too: see "The host version"
-  below.
+  below; and one for the Picocomputer 6502 (`-target rp6502`): see "The
+  Picocomputer 6502 version".
 - Use upstream p8p8 0.13.0 (`p8c`) and 64tass for all the versions and
   for releases: it is what CI downloads (`tools/ci/build.sh`).  The
   GameTank version needs 0.11.1 (its saves are in banks 191 and 254,
@@ -253,6 +254,31 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
   that the system has for a program's data.
 - `make test-host` runs its tests: see "Testing" below.
 
+## The Picocomputer 6502 version
+
+- `make rp6502` builds `build/rp6502/rail_gunner.rp6502` from
+  `src/rp6502/` and `src/6502/` (`-srcdirs src:src/rp6502:src/6502`), with
+  p8p8 0.13.1 or later (`tools/check_library.py rp6502`).  It is not part
+  of `make`, `make check` or `make test`, nor of CI or a release yet.
+- Read `~/.local/share/doc/p8p8/lib/docs/rp6502_sdk.md` (p8p8's
+  `lib/docs/rp6502_sdk.md`) before changing it, and the machine's manual.
+- The picture is three planes of cells (`rp6502_vga.chars`, `BPP4`: a
+  glyph and a byte of colours, the foreground in its low four bits, as
+  the X16's text): 0 the grid, 1 the tiles, 2 the text in the machine's
+  own font.  A font in XRAM is a row of all 256 glyphs at a time:
+  `rp6502_vga.font_glyph` puts a glyph's rows where they go.  Colour 0 is transparent; `rp6502_vga.color()` is opaque, black too.
+- Planes 1 and 2 are kept in RAM and their changes written after the
+  frame's wait (`video.present()`), as the MEGA65 version does;
+  `video.DRAWS_DRONES` is true.  XRAM's map is in
+  `src/rp6502/target_platform.p8`.
+- The sound is the host version's player on the sound generator's eight
+  channels: a channel's note is on all the time, and its loudness is the
+  level of its envelope's decay, written every frame (`sounddata.level`).
+  `src/rp6502/sound_data.p8` is made by `tools/rp6502/make_sound.py`; do
+  not edit it.  `python3 tools/rp6502/hear.py` compares the emulator's
+  recording with the MIDI.
+- `make test-rp6502` runs its tests: see "Testing" below.
+
 ## Things to keep working
 
 All cellular growth stops at row 24. Conway Life and HighLife start
@@ -414,6 +440,12 @@ for its speed, pause, the end of a game and the saved scores.
   `tests/expected/host.txt`, which is the same on macOS, Linux and
   Windows.  About 6 seconds.  It reads the variables' addresses with
   `nm`; on Windows, from the linker's map.
+- `make test-rp6502` runs the Picocomputer version in `rp6502-emu`, driven
+  by a script on its standard input (`tests/rp6502_test.py`), and compares
+  with `tests/expected/rp6502.txt`; about a minute.  The scores are on
+  `SAVE:`, which the emulator keeps in a `.sav` (`--save-file`); the
+  test makes one with mtools.  Without the emulator or mtools it checks
+  nothing and says so.
 - A change to `src/nes/pages.p8`, `screens_platform.p8` or `text.p8`
   changes the pages of the NES and the SNES version: run both.
 - CI (`tools/ci/build.sh`, for every pull request and release) runs

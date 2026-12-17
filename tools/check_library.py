@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Does this p8c have what the GameTank, the NES, the SNES, the MEGA65 or the host version needs?
+"""Does this p8c have what the GameTank, the NES, the SNES, the MEGA65, the host or the Picocomputer version needs?
 
-    python3 tools/check_library.py gametank|nes|snes|mega65|host [p8c and its arguments]
+    python3 tools/check_library.py gametank|nes|snes|mega65|host|rp6502 [p8c and its arguments]
 
 The NES version uses nes.on_vblank and nes.save, the SNES version the snes
 target with snes.map_changed, snes.font and the snessave module: all of
@@ -10,10 +10,12 @@ which shows 30 rows, and mega65_audio.release() (both from p8p8 0.10.0 on).
 The GameTank version saves in two banks (191 and 254) and asks
 gametank.save_bank() which one a sector is in (from p8p8 0.11.1 on).
 The host version needs the host target, with host_tiles, host_input,
-host_audio and host_save (p8p8 0.11.1 on).  A build between releases has the number of
+host_audio and host_save (p8p8 0.11.1 on).  The Picocomputer 6502 version
+needs the rp6502 target, with rp6502_vga.font_glyph, rp6502_input and
+rp6502_sound.psg_volume (p8p8 0.13.1 on).  A build between releases has the number of
 the one before, so this looks in the library that p8c
 names, or that its -lib argument does.  It fails with a line that says what
-is missing; `make`, `make nes`, `make snes`, `make mega65` and `make host` run it first, and CI asks it whether
+is missing; `make`, `make nes`, `make snes`, `make mega65`, `make host` and `make rp6502` run it first, and CI asks it whether
 the two can be built at all.
 """
 import re
@@ -28,6 +30,8 @@ NEEDS = {
     "mega65": [("mega65/mega65_tiles.p8", "sub seen"), ("mega65/mega65_input.p8", ""), ("mega65/mega65_audio.p8", "sub release")],
     "host": [("host/target.properties", ""), ("host/host_tiles.p8", "sub visible"), ("host/host_input.p8", "sub key"),
              ("host/host_audio.p8", "sub voice_fine"), ("host/host_save.p8", "sub write")],
+    "rp6502": [("rp6502/target.properties", ""), ("rp6502/rp6502_vga.p8", "sub font_glyph"),
+               ("rp6502/rp6502_input.p8", "sub gamepads_on"), ("rp6502/rp6502_sound.p8", "sub psg_volume")],
 }
 
 
