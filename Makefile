@@ -81,6 +81,13 @@
 #     SID.  x64sc build/c64/railgunner64.prg runs it; tools/c64/c64.py runs
 #     it in VICE and says how fast it is.
 #
+# rp6502:
+#     build/rp6502/rail_gunner.rp6502: a version for the Picocomputer 6502
+#     (p8p8's rp6502 target, 0.13.1 or later), which is being made: the X16's
+#     40 by 30 cells in three planes of the machine's video, the song and the
+#     effects on its sound generator.  rp6502-emu build/rp6502/rail_gunner.rp6502
+#     runs it; on the machine, load the file from its USB drive.
+#
 # host:
 #     build/host/rail_gunner: a version for the computer that p8c runs on, a
 #     program of its own with a window (p8p8's host target, through SDL2):
@@ -114,6 +121,12 @@
 #     c1541), runs tests/c64_test.py: the checks of the other versions'
 #     tests on a C64 and on a C128 in C64 mode (whose border runs at
 #     2 MHz), each in VICE, compared with tests/expected/c64.txt.
+#
+# test-rp6502:
+#     builds the Picocomputer 6502 version and, when rp6502-emu is there, runs
+#     tests/rp6502_test.py: the checks of the other versions' tests, with the
+#     emulator driven by a script, compared with tests/expected/rp6502.txt.
+#     About a minute.
 #
 # test-host:
 #     builds the host version with -O 0 (build/host-test/rail_gunner, so
@@ -152,6 +165,7 @@ PCCARGSGEN=-srcdirs src:src/genesis:src/68000 -asmlist -target genesis
 PCCARGSSNES=-meminfo -srcdirs src:src/snes:src/nes:src/6502 -asmlist -target snes
 PCCARGSM65=-srcdirs src:src/mega65:src/6502 -asmlist -target mega65
 PCCARGSC64=-srcdirs src:src/c64:src/6502 -asmlist -target c64
+PCCARGSRP=-meminfo -srcdirs src:src/rp6502:src/6502 -asmlist -target rp6502
 PCCARGSHOST=-srcdirs src:src/host:src/68000 -target host
 
 # The host version on Windows: a program is a .exe, SDL2.dll (of the SDL2
@@ -180,6 +194,7 @@ SNESROM	= build/snes/rail_gunner.sfc
 GENROM	= build/genesis/rail_gunner.gen
 M65PRG	= build/mega65/railgunner.prg
 C64PRG	= build/c64/railgunner64.prg
+RPROM	= build/rp6502/rail_gunner.rp6502
 HOSTBIN	= build/host/rail_gunner$(EXE)
 PROGS	= $(CX16PRG) $(GTROM)
 SRCS	= src/rail_gunner.p8
@@ -190,11 +205,11 @@ GTSRCS	= $(COMMON) $(wildcard src/gametank/*.*)
 GTH	= build/gth
 CXX	?= c++
 
-.PHONY:	all check test clean run cx16 assets debug nes snes genesis mega65 c64 host test-host test-nes test-snes test-genesis test-c64
+.PHONY:	all check test clean run cx16 assets debug nes snes genesis mega65 c64 rp6502 host test-host test-nes test-snes test-genesis test-c64 test-rp6502
 
 all: $(PROGS)
 
-build/cx16 build/gametank build/gametank-debug build/nes build/snes build/genesis build/mega65 build/c64 build/host build/host-test:
+build/cx16 build/gametank build/gametank-debug build/nes build/snes build/genesis build/mega65 build/c64 build/rp6502 build/host build/host-test:
 	$(MD) $(call NATIVE,$@)
 
 $(CX16PRG): $(CX16SRCS) | build/cx16
@@ -254,6 +269,14 @@ c64:	$(C64PRG)
 # directory listing.
 $(C64PRG): $(COMMON) $(wildcard src/c64/*) | build/c64
 	$(PCC) $(PCCARGSC64) -o $(C64PRG) $(SRCS)
+
+rp6502:	$(RPROM)
+
+# The Picocomputer 6502 version: its own directory, then src/6502.  p8c
+# writes the machine's ROM file itself.
+$(RPROM): $(COMMON) $(wildcard src/rp6502/*) | build/rp6502
+	@python3 tools/check_library.py rp6502 $(PCC)
+	$(PCC) $(PCCARGSRP) -out build/rp6502 $(SRCS)
 
 host:	$(HOSTBIN)
 
@@ -324,6 +347,10 @@ test-genesis: $(GENROM)
 	python3 tools/check_image.py $(GENROM)
 	python3 tests/genesis_blastem.py --image $(GENROM)
 	python3 tests/genesis_test.py --compare tests/expected/genesis.txt
+
+# The Picocomputer 6502 version, in rp6502-emu when it is there.
+test-rp6502: $(RPROM)
+	python3 tests/rp6502_test.py --compare tests/expected/rp6502.txt
 
 # The C64 version, in VICE (a C64 and a C128) when VICE is there.
 test-c64: $(C64PRG) build/keys
