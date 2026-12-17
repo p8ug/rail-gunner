@@ -1,6 +1,6 @@
 # Build Rail Gunner
 
-Extract the entire ZIP. The build uses the included p8p8 0.11.1 compiler, standard library, and 64tass 1.60.3243 assembler. The normal build works offline and needs only the host OS and its standard runtime.
+Extract the entire ZIP. The build uses the included p8p8 0.13.0 compiler, standard library, and 64tass 1.60.3243 assembler. The normal build works offline and needs only the host OS and its standard runtime.
 
 | Host | From a terminal in the extracted directory |
 |---|---|

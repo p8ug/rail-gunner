@@ -28,8 +28,8 @@
 # are compared below, and differ when their 6502 code does.
 set -eu
 
-P8P8_VERSION=0.11.1
-P8P8_SHA256=168873de33a236b6950f9728ee3c0ffc225ccb26bf48ee6f7368dadc31e3d48f
+P8P8_VERSION=0.13.0
+P8P8_SHA256=5dde1b833c3eecb834f9e6c7bb63a0cfc19fa4c863b06b6f51063b7be8394599
 
 upstream="${RUNNER_TEMP:-/tmp}/p8p8"
 mkdir -p "$upstream"

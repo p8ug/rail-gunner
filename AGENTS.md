@@ -33,7 +33,7 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
   A version that is a program of its own for the computer that `p8c`
   runs on (`-target host`) is being made too: see "The host version"
   below.
-- Use upstream p8p8 0.11.1 (`p8c`) and 64tass for all the versions and
+- Use upstream p8p8 0.13.0 (`p8c`) and 64tass for all the versions and
   for releases: it is what CI downloads (`tools/ci/build.sh`).  The
   GameTank version needs 0.11.1 (its saves are in banks 191 and 254,
   `gametank.save_bank()`); the X16 version builds with 0.7.0 too; the NES and the SNES
@@ -44,7 +44,10 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
   which makes the same programs as 0.9.1 for all but the GameTank (its
   bank switch is faster), and 0.11.1 the same as 0.10.0 for all but the
   GameTank (the saves, and the first `update_inputs()` reports nothing as
-  pressed).  The bundled p8p8 0.11.1
+  pressed).  0.13.0 makes the same X16, GameTank, NES, SNES and Genesis
+  programs as 0.11.1; the MEGA65 program is 656 bytes smaller (shorter
+  45GS02 code), and the C64 program 44 bytes longer (it gives JiffyDOS
+  back the zero page it uses, and a fix for a long multiplication).  The bundled p8p8 0.13.0
   (`tools/linux/p8p8`, `tools/windows/p8p8`, its source in `tools/source`)
   is for the offline X16 build, `build.sh` and `build.cmd`; CI checks that
   it makes the same X16 program as the p8p8 that CI downloads, so a move

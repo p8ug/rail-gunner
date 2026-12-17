@@ -38,11 +38,11 @@ jobs:
         run: |
           test "$(uname -m)" = arm64
           brew install sdl2
-          archive=p8p8-0.11.1-darwin-arm64.tar.gz
-          curl -fsSL --retry 3 "https://github.com/gillham/p8p8/releases/download/v0.11.1/$archive" -o "$RUNNER_TEMP/$archive"
-          echo "d9e8187779e21ce09dcdb4ad244a43c1866058353bedf88b367886624e222053  $RUNNER_TEMP/$archive" | shasum -a 256 -c
+          archive=p8p8-0.13.0-darwin-arm64.tar.gz
+          curl -fsSL --retry 3 "https://github.com/gillham/p8p8/releases/download/v0.13.0/$archive" -o "$RUNNER_TEMP/$archive"
+          echo "ad058a1f31d0c8355f727a464ed50978f1b553a91d91fa04801ff39988cf5dac  $RUNNER_TEMP/$archive" | shasum -a 256 -c
           tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP"
-          compiler="$RUNNER_TEMP/p8p8-0.11.1-darwin-arm64"
+          compiler="$RUNNER_TEMP/p8p8-0.13.0-darwin-arm64"
           make PCC="$compiler/bin/p8c -lib $compiler/lib/p8p8" host test-host
 
       - name: Build and test on Windows

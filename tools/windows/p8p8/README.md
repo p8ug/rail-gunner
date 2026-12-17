@@ -116,16 +116,17 @@ MEGA65, Foenix F256 and GameTank.  It has had far less use than the reference
 compiler, so expect to find bugs.
 
 [docs/DIFFERENCES.md](docs/DIFFERENCES.md) lists where p8p8 differs from
-`prog8c`.  [docs/DESIGN.md](docs/DESIGN.md) says how the compiler is put
+`prog8c`.  [docs/DESIGN.md](https://github.com/gillham/p8p8/blob/main/docs/DESIGN.md) says how the compiler is put
 together.
 
 ## Installing a release
 
 The archives of a release hold `bin/p8c` and the library beside it.  Unpack
 one anywhere (`~/.local`, for example) and put its `bin` in your `PATH`.
-The tools `p8size`, `p8fmt` and `p8m65assets` are in `bin` too; they are
-Python scripts and need a Python 3 (on Windows `p8size.cmd`, `p8fmt.cmd` and
-`p8m65assets.cmd` run them with the `python` of the `PATH`).
+The tools `p8size`, `p8fmt`, `p8m65assets`, `p8rpassets` and `p8analyze` are in `bin` too;
+they are Python scripts and need a Python 3 (on Windows `p8size.cmd`,
+`p8fmt.cmd`, `p8m65assets.cmd` and `p8analyze.cmd` run them with the `python`
+of the `PATH`).
 What else you need depends on what you build:
 
 | To build | You need |
@@ -228,7 +229,16 @@ make install PREFIX=~/.local
 ```
 
 That puts `p8c` in `PREFIX/bin` and the library in `PREFIX/lib/p8p8`, where
-`p8c` finds it by itself.
+`p8c` finds it by itself, and the documents for writing programs in
+`PREFIX/share/doc/p8p8` (`p8c -version` and `p8c -h` say where that is):
+this file, the licence and the list of changes, `docs/` (target
+files, the differences from `prog8c`, overlays, and a page for each of the
+Atari ST, the Macintosh, the NES, the SNES and the Genesis) and `lib/docs/`
+(the library's references for the GameTank, the MEGA65, the NES, the SNES,
+the Genesis, the host as a machine for games, and the REU of the C64 and
+the C128).  The documents about the
+compiler's insides and about working on it are in the repository only, and
+links to them lead there.
 
 `make dist` (on Windows `tools\build-windows.ps1 -Dist`) makes an archive
 with the same layout in `dist/`, to unpack anywhere: `bin/p8c` finds the
@@ -240,7 +250,7 @@ machines, so on a 32-bit one the first p8c comes from such an archive;
 with it in the `PATH`, `make` in this repository builds the next one there
 (`BOOT=p8c`, which is also there on a 64-bit machine: `make BOOT=p8c`,
 with `P8C=<file>` for another one than the `PATH`'s).  See
-[docs/DESIGN.md](docs/DESIGN.md), "A 32-bit host".
+[docs/DESIGN.md](https://github.com/gillham/p8p8/blob/main/docs/DESIGN.md), "A 32-bit host".
 
 ## Using it
 
@@ -332,7 +342,17 @@ A program can have parts of its code outside main memory: a block with
 Expansion Unit of a C64 or C128, in a MEGA65's memory beyond 64 KB, or (with
 the bank's number) in a bank of a GameTank cartridge.  `p8c` writes the
 calls and two files that belong together, `name.prg` and `name.non`.  That
-is p8p8's own; [docs/OVERLAYS.md](docs/OVERLAYS.md) is the guide.
+is p8p8's own; [docs/OVERLAYS.md](docs/OVERLAYS.md) is the guide.  A program
+(or a library) can ask at compile time whether it has overlays: the
+constant `p8c_build.OVERLAYS`, which the compiler sets (`%import p8c_build`;
+p8p8's own too).
+
+On the C64 and the C128 the overlays are in a RAM Expansion Unit, and so
+may be much else: the library's `reu` module copies to and from it, and
+`xmem` gives out regions of it by name, so that the overlays, a program's
+libraries and what an earlier program left there do not overwrite each
+other ([lib/docs/reu.md](lib/docs/reu.md),
+[lib/docs/xmem.md](lib/docs/xmem.md)).
 
 `-cpu 65816` writes code for that CPU on any 6502 machine (`-target cx16
 -cpu 65816`, for a Commander X16 that has one; `-target c64 -cpu 65816` for
@@ -364,6 +384,33 @@ They look at the program's own modules only, and say nothing in a block or
 module with `%option ignore_unused`, about a `@shared` variable, or about
 the variables of a subroutine or block that has assembly in it.
 
+### For a program that should build with `prog8c` too: `-compat`
+
+`-compat` (an option of p8p8's own) warns about what upstream's compiler
+would not take, in the program's own modules:
+
+```
+p8c -target c64 -check -compat main.p8
+main.p8:2:1: warning: module 'xmem' is p8p8's: upstream's library has none of that name (-compat)
+main.p8:6:1: warning: %overlay is p8p8's: upstream's compiler has no such directive (-compat)
+main.p8:15:13: warning: upstream's compiler refuses this: left and right operands aren't the same type: word vs uword (-compat)
+```
+
+| It warns about | Example |
+|---|---|
+| a `byte` together with an unsigned word, in a comparison or in arithmetic: p8p8 computes with both as words, upstream stops | `sb > 300`, `sb > uw`, `sb + uw`, `sb += 300` |
+| the remainder of a signed value on a 6502 machine | `sw % 7`, `sb %= 3` |
+| `%overlay`, `%option overlay_data` and `overlay_safe` | |
+| `%zeropage floatsafe` | |
+| an import of a module that only p8p8's library has | `%import xmem`, `keyboard`, `reu`, `p8c_build` |
+| a machine that upstream's compiler does not have built in | `-target coco2` |
+
+It changes nothing else: the same program is built.  It knows the
+differences in this table and no others ([docs/DIFFERENCES.md](docs/DIFFERENCES.md)
+has more, most of them rare), so a run without warnings says that none of
+these is in the program, not that `prog8c` will build it.  Only `prog8c`
+says that.
+
 `-traceimports` prints, as it does for `prog8c`, which file every imported
 module comes from and what imported it.  With a library in parts it also says
 which file a module takes the place of:
@@ -392,7 +439,7 @@ Options p8p8 has that the reference compiler does not:
 
 | Option | What it does |
 |---|---|
-| `-encoding <name>` | the encoding of string and character literals without a prefix, in place of the target's (`%encoding` in a module and a prefix still override it) |
+| `-encoding <name>` | the encoding of string and character literals without a prefix, in place of the target's, in the program's own modules (`%encoding` in a module and a prefix still override it; the library's modules stay in the target's encoding, as their strings are commands for the machine) |
 | `-codegen own\|upstream` | which back end builds a 6502 program |
 | `-cpu 6502\|65c02\|65816\|45gs02` | the CPU a 6502 machine's program is written for, in place of the target's |
 | `-triple <name>` | the platform of an llvm32 program: a profile in the library's `triples/` (WebAssembly, 32-bit ARM and RISC-V Linux) |
@@ -401,14 +448,64 @@ Options p8p8 has that the reference compiler does not:
 | `-verbose` | print the commands that are run and the assembler's summary |
 | `-noimage` | on a machine whose program file is the image of a whole cartridge (the GameTank: a 2 MB `.gtr`): write the program alone (a `.bin`) |
 | `-nooverlays` | take no notice of `%overlay`: the program is built in one piece, as on a machine without overlays |
+| `-depfile FILE` | after a build: write a rule for make to `FILE`, the program and every file it was built from, for a Makefile's `-include` ("Dependencies for make" below).  p8p8's own |
+| `-ovname FILE` | the name of the file with a program's overlays, in place of `name.non`: it is written beside the program under that name, and the program asks for it.  p8p8's own |
+| `-ovpath DIR` | Commander X16: a directory on the machine where the program's loader looks for the overlay file when it is not in the current one (then the root, then it asks); may be given up to eight times.  p8p8's own |
+| `-ovnofallback` | the overlay file is looked for in the current directory only: the Commander X16's loader does not try the root and does not ask (184 bytes less), a C64 or C128 program does not try the root (20 bytes less).  An error together with `-ovpath`.  p8p8's own |
+| `-compat` | warn about what upstream's compiler would not take, of the differences that are known ("For a program that should build with `prog8c` too" above).  p8p8's own |
 | `-overlayinfo` | after a 6502 program is built: every block (and the larger subroutines of the ones that stay) with its bytes and whether it could go into an overlay, or why not |
 | `-meminfo` | after a 6502 or Z80 program is built: what it takes of main memory and of each overlay, and what is left (`-verbose` prints this too) |
 | `-floats auto\|hard\|soft` | on an 8086 machine (`dos`, `dosexe`): the float arithmetic with the 8087's instructions alone (`hard`), without them (`soft`), or both, with the program looking for an 8087 when it starts (`auto`, which the targets have without the option).  On a 68000 machine: `soft` is p8p8's float routines, which need no FPU (what `amiga500` and `atarist` have without the option), `hard` the FPU's instructions (what `amiga1200` and `qemu68k` have; on `amiga500` a program for a 68020 with an FPU, as upstream builds it; an error on `atarist`); no `auto` there yet.  An error on another target.  p8p8's own |
-| `-map` | after a program is built by one of p8p8's code generators (6502 family, Z80, 6809, 68000, 8086): its map, `name.p8map`, with the address and the bytes of every block, subroutine and variable.  `p8size` reads it (see below) |
+| `-asset X=FILE` | for a Picocomputer 6502 (`-target rp6502`): a file inside the program's ROM file.  `X` is a name, under which the program opens it as `ROM:X`, or an address, where the machine loads it before the program starts (`$10000` to `$1FFFF` is its extended memory, below `$FF00` the program's own).  Can be given up to 64 times |
+| `-map` | after a program is built by one of p8p8's code generators (6502 family, Z80, 6809, 68000, 8086): its map, `name.p8map`, with the address and the bytes of every block, subroutine and variable, also of what is in each overlay.  A 6502 program that does not fit gets its map too.  `p8size` reads it (see below) |
 | `-libpath` | print the library directory that is used |
 | `-target list` | print the targets that the library has, each with its processor, and stop.  p8p8's own |
 | `-report <dir>` | write a report of this run into the new directory `<dir>` (see below); `-reportnosource` leaves the program's sources out of it |
 
+
+## Dependencies for make: `-depfile`
+
+A Makefile has to know which files a program is built from, and a list
+kept by hand goes out of date: a module that was added, an included
+binary, a library that lives somewhere else.  `-depfile FILE` has the
+compiler write the list after a build, as a rule that make reads (what
+gcc's `-MD` does for C):
+
+```
+build/game.prg: game.p8
+	p8c -target c64 -o build/game.prg -depfile build/game.d game.p8
+
+-include build/*.d
+```
+
+`build/game.d` then says that `build/game.prg` depends on
+
+- every module that was imported, as the file it was taken from: the
+  program's own, the ones from `-srcdirs` (so also libraries that a tool
+  such as p8lib keeps elsewhere) and the library's.  A module that is in a
+  directory but was not imported is not in it;
+- the files of `%asminclude` and `%asmbinary`;
+- the target's file, and the files the assembler read by itself (64tass:
+  an `.include` or `.binary` inside `%asm`, the library's overlay code).
+
+Every file is also there as a target with nothing behind it, so that make
+does not stop when one of them is deleted or renamed; the next build writes
+the rule again.  The first build needs the plain rule above (there is no
+`.d` yet, and `-include` says nothing about that).
+
+What it does not know:
+
+- a program with overlays has a second file (`game.non`); the rule names
+  the program alone, and both are written by the one build;
+- files that an assembler other than 64tass reads by itself, from an
+  include directive in a program's own assembly (what p8c writes for the
+  other processors has none);
+- the compiler: add `$(shell command -v p8c)` to the rule to rebuild
+  after a new one was installed.
+
+The paths are as the compiler was given them, so make has to run in the
+directory the compiler ran in.  The option is an error on a run that
+builds no program (`-check`, `-asm`).
 
 ## Where a program's bytes go: `p8size`
 
@@ -434,8 +531,21 @@ A subroutine's bytes are its code and what follows it up to the next one
 block: the startup code, the code generator's own routines and, for a Z80
 program that is linked with z88dk, that library's.  `p8size` also reads a
 64tass listing (`-asmlist`, `name.list`), which the reference compiler
-writes too; the names in it are less exact.  No map is written for a
-program with overlays.
+writes too; the names in it are less exact.
+
+A program with overlays has them in its map: each overlay with what is in it
+and how much of the window it leaves, and what the overlays take of main
+memory (the ways in, the ways out and back, the code they share, and the
+loader's file where there is one).  `p8size` reports the overlays first and
+then main memory; `--check` wants every overlay's entries to fill it.
+
+A 6502 program that does not fit, in main memory or in an overlay, gets its
+map all the same: the build fails as before, and `name.p8map` is the map of
+the program as it would be, so that what is too large can be found
+(`free -3616 bytes (TOO BIG)`).  The assembler is run a second time for it,
+without the limits, and what that run writes as the program is removed.  A
+program that goes beyond 64 KB, or an overlay beyond the end of memory, has
+no map: there the assembler has no addresses to give.
 
 "free" is the room up to where the target says the program must end
 (`memory_end` in its file).  A program that uses memory beyond that by
@@ -444,7 +554,83 @@ to with `--memtop` (`0xfc00` or `'$fc00'`), and `--min-free` then counts
 from there.
 
 The map is a text file with a line for each thing; its format is in
-[docs/DESIGN.md](docs/DESIGN.md), "The program's map".
+[docs/DESIGN.md](https://github.com/gillham/p8p8/blob/main/docs/DESIGN.md), "The program's map".
+
+## Which routine goes in which overlay: `p8analyze`
+
+`p8analyze` (`tools/p8analyze.py`, a Python script; `make install` puts it
+beside `p8c` when there is a `python3`) reads what a build leaves beside a
+6502 program with overlays, its assembly (`name.asm`) and its map (`p8c
+-map`, `name.p8map`), to see where the overlays cost time or memory.  It is
+meant to grow other analyses; `overlays` is the first.  It is
+experimental: its reports and options may still change.
+
+```
+p8c -target mega65 -map main.p8          # main.asm and main.p8map, also when it does not fit
+p8analyze overlays main.asm              # the calls that cross overlays, and what could move for free
+p8analyze overlays main.asm --suggest    # and %overlay lines for a layout that fits
+p8analyze overlays main.asm --suggest --margin 1300 --keep uilib.getkey
+p8analyze overlays main.asm -v           # also the subroutines that run the most
+p8analyze overlays main.asm --json       # everything, for a script
+```
+
+The map is looked for beside the assembly (`--map` names another).
+
+**What it reports.**  How full main memory and each overlay are, to the
+byte as the map has them, with the ways into the overlays and the loader
+they share.  The calls from one overlay into another: each brings the
+callee's overlay in and the caller's back, every time, so two routines that
+call each other are better in the same overlay.  (That is a copy of the
+whole overlay where the machine copies them, the C64 with its REU and the
+MEGA65; on the X16 and in a cartridge it is a change of bank, which is
+quick, and the tool weighs it so.)  The calls from main memory
+into an overlay that run in a loop.  The subroutines in main memory that
+only one overlay calls: they can go into that overlay without any call
+crossing, and the report gives the sizes with them moved.
+
+**How often a call runs** is estimated, for one run of the program's
+start.  A loop (the branches back to one label in a subroutine) counts 8
+for each call inside it, and a subroutine runs as often as all the calls to
+it together: a call in a loop of a subroutine that is itself called in a
+loop counts 64.  So what runs for every key comes out far ahead of what
+runs once at the start or once for a command.  Subroutines that call each
+other in a circle count as one.
+
+**`--suggest`** makes up a layout that fits and writes its `%overlay`
+lines: first what costs nothing, then what runs least for its bytes.  Each
+move shows how many calls it makes cross (`calls across +3200`) and how
+often the subroutine runs: a large number there is code that the program
+runs all the time, and a sign that what is left to move costs speed.
+`--overlays N` lets it use more overlays than the program has, `--keep`
+holds a block or a subroutine in main memory, and `--margin` is the room it
+leaves free in main memory (256 bytes unless given).  The sizes of a
+layout that it makes up are an estimate from the map's; build it to see
+the real ones.
+
+**What cannot go into an overlay** is the compiler's to say, and the map
+has it: the blocks that its own code calls, a subroutine that assembly
+somewhere else names (only calls in Prog8 code are led into an overlay), an
+interrupt handler, assembly that keeps variables in its own code on a
+machine where an overlay is copied in afresh, a subroutine that chooses a
+bank itself on the X16.  The tool never moves those, and `-v` and `--json`
+show the reason of each.  (With the map of an older p8c it has to guess
+from the blocks' names, and says so.)
+
+**Strings.**  A string stays in main memory unless the block that uses it
+has `%option overlay_data` (see `docs/OVERLAYS.md` for what that asks of
+the block).  The report says how many bytes of strings only one overlay's
+code names, and in which blocks the option would move them there.
+
+**What it does not see.**  How often a call really runs.  Calls through an
+address (callbacks, vectors): a subroutine whose address the program takes
+stays in main memory, unless `--callbacks` is given.  Moving one is safe
+(its address is then that of its way in, and the ones that are interrupt
+handlers or that assembly names stay, by the map); what the tool cannot
+know is how often it is called, so it counts one call from each place that
+takes the address.  Memory that a routine uses beyond the program, as an
+editor's text from `sys.progend()` up: give the room it needs with
+`--margin`.  A routine that works on data in the overlays' window: keep it
+in main memory with `--keep`.
 
 ## One layout for the source: `p8fmt`
 
@@ -507,6 +693,27 @@ it again must change nothing.  If either fails the file is left as it was
 and the exit code is 123.  A file that it cannot read as Prog8 is left
 alone too (exit code 2).
 
+## Pictures and sounds for the Picocomputer 6502: `p8rpassets`
+
+`p8rpassets` (`tools/p8rpassets.py`, a Python script; `make install` puts
+it beside `p8c` when there is a `python3`) makes the data that the
+`rp6502_vga` and `rp6502_sound` modules take, from PNG and WAV files:
+
+```
+p8rpassets bitmap title.png  -o title --bpp 4     # title.bin, title.pal
+p8rpassets tiles  arena.png  -o arena --bpp 4     # arena.tiles, arena.map, arena.pal
+p8rpassets sprite ship.png   -o ship  --size 16   # ship.spr, ship.pal
+p8rpassets sample shot.wav   -o shot.raw          # 8 bits, one channel
+
+p8c -target rp6502 -asset '$10000=arena.map' -asset '$10100=arena.tiles' \
+    -asset '$10400=arena.pal' game.p8
+```
+
+With `-asset` at an address the machine puts the data into its extended
+memory before the program starts; under a name the program loads it
+(`rp6502_xram.load("ROM:title", $0000)`).  `p8rpassets --help` has the
+formats and the options; `lib/docs/rp6502_sdk.md` the modules.
+
 ## Pictures and sounds for the MEGA65: `p8m65assets`
 
 `p8m65assets` (`tools/p8m65assets.py`, a Python script; `make install` puts
@@ -558,90 +765,10 @@ subroutine, and exits with status 70.
 
 ## Working on the compiler
 
-Nothing in this section is needed to compile programs with p8c, and none of it
-is in a release archive.
-
-### Tests
-
-`make test` and `make bootstrap` need only this repository and its library,
-and are what CI runs.  The suites that compare with the reference compiler
-need `prog8c-llvm` (from its commit 486bd411 on: two programs of
-`tests/conformance` fail on the 6502 with an older one), and the emulator
-suites need 64tass, x16emu and VICE as well.
-
-| Target | What it checks |
-|---|---|
-| `make test` | unit tests and the dumps of the sample files in `tests/` |
-| `make bootstrap` | p8p8 compiled by itself compiles itself to identical output |
-| `make seedcheck` | the compiler built from the seed and the one built by `prog8c-llvm` write identical output |
-| `make conformance` | the programs of `tests/conformance`, one for each area of the language, built by both compilers: same output in the VM and natively |
-| `make vmcmp` | test programs run in the reference compiler's VM from p8p8's IR and from the reference compiler's: same output |
-| `make nativecmp` | the same for native executables |
-| `make wasihost` | p8c built as WebAssembly (llvm32) and run with wasmtime writes what the native p8c writes: its own source, and the 6502 assembly of the test programs |
-| `make buildall` | every C64 and X16 example builds |
-| `make emucmp`, `make emucmp64` | programs built by both compilers print the same in x16emu and in VICE |
-| `make emucmp816`, `make emucmp64816` | the same with p8p8's 65816 code, in `x16emu -c816` and VICE's `xscpu64` |
-| `make emucmp65` | programs for the MEGA65 print the same as 6502 code and as 45GS02 code, in xmega65 |
-| `make m65lib` | the MEGA65's own library modules (`tests/m65lib/`): interrupts, `textio` in each of the KERNAL's screens, the frame, DMA jobs, tiles and scrolling, colours, sprites, input, the picture of pixels with its text and clipping, the song player, the game loop's wait, files, collisions, fades, saved data, which machine |
-| `make hostsdk` | the host library (the library's `targets/host`: a window with a text screen, pads): programs draw without a display and the pictures they save are compared; needs SDL2.  On Windows: `tests\hostsdk-windows.cmd`, with `SDL2_DIR` set |
-| `make m65assets` | `p8m65assets` (python3): pictures and a sound converted for the MEGA65, and what it refuses |
-| `make farcheck` | memory beyond 64 KB on the X16's 65816, the SuperCPU and the MEGA65: the addressing modes by hand, the compiler's code and the library's |
-| `make overlaycheck` | programs with overlays (`%overlay n`), with their loader, in x16emu |
-| `make z80cmp`, `make z80ref` | programs built for CP/M print in tnylpo what they print on the host, and what `prog8c-llvm`'s CP/M build prints |
-| `make ataricmp` | the Atari target: the programs built for it by the reference compiler and by `p8c`, both run in atari800 without a window, the text screens they leave compared; the text screen's routines; and the file routines on the emulator's `H:` device |
-| `make a2dos A2DOS33=image` | the Apple II's file routines, run in bobbin from a copy of a disk image that starts DOS 3.3 (Apple's: it does not come with p8p8) |
-| `make a2prodos A2PRODOS=image` | the `prodos` target's file routines, run in bobbin with ProDOS started from a copy of the image |
-| `make a2cmp` | the Apple II target: the programs built for it by the reference compiler and by `p8c`, both run in bobbin, what they print compared; and the text screen's routines |
-| `make trs80cmp`, `make trs80cmp3`, `make trs80cmp4` | the same programs on a TRS-80 Model I, III and 4 in trs80gp (`TRS80GP` names the emulator), against the host |
-| `make zxcmp`, `make zxscreen` | the same programs on a ZX Spectrum in MAME (without a window; `ZX_ROMS` names the directory in which MAME finds `spectrum/spectrum.rom`, which does not come with p8p8), loaded from their tape files with `LOAD ""`, against the host; and the screen, colours, pixels and clock of the target |
-| `make m4overlay` | programs with overlays on a TRS-80 Model 4 with 128 KB, run from a disk in trs80gp with their overlay files, and what they say without the banks or the files |
-| `make zx128cmp`, `make zxoverlay` | the same programs built for `zxspectrum128` on MAME's +2 (`specpls2`, whose ROMs `ZX_ROMS` must have too), and programs with overlays in its RAM banks |
-| `make z80sys`, `make trs80sys`, `make trs80dos`, `make trs80screen` | on the Z80 machines: the command line and files, the DOS still working after a program has ended, and the screen routines |
-| `make doscmp`, `make dosexecmp` | programs built for MS-DOS as `.COM` and as `.EXE` files print in DOSBox-X (an emulated 8086, without a window) what they print on the host |
-| `make dossoftcmp`, `make dosnofpucmp` | the same with the float routines that use no 8087, and the programs with floats on a machine without one |
-| `make m6809cmp`, `make cococmp` | programs built for a bare 6809 print in usim09batch, and built for the Color Computer print in XRoar (without a window; `COCO_MACHINE=coco3` for its Color Computer 3), what they print on the host |
-| `make coco3cmp`, `make coco3screen` | the `coco3` target on XRoar's Color Computer 3: the test programs on its 32 and its 80 column screen, and what a program leaves in the 80 column screen's memory |
-| `make cocoramcmp` | the same programs for `coco2ram`: the program with the ROMs switched out |
-| `make coco3ramcmp` | the same programs for `coco3ram`, on the 80 column screen |
-| `make dragoncmp` | the same programs for the `dragon32` target on XRoar's Dragon 32 and Dragon 64 |
-| `make cocosys` | files on the Color Computer, in XRoar with a disk image that toolshed's `decb` makes and reads back |
-| `make cbench` | speed: six benchmarks of C-Bench-64 for the C64, built by p8c, by the reference compiler and (with `OSCAR64` and `CBENCH_SRC` set) by the C compiler Oscar64, timed to the cycle in VICE; it prints a table |
-| `make c64zp` | a C64 program with floating point keeps its zero page variables (`tests/programs/floatzp.p8` in VICE) |
-| `make fmtcheck` | `p8fmt` against its samples (`tests/p8fmt`) and on every Prog8 source here: `p8c` must parse what it writes to the same tree as the original |
-| `make mapcheck` | the maps of `-map` for every CPU: `p8size --check` says of each whether its entries fill the program to the byte |
-| `make z80bench` | the time and size of a benchmark for CP/M, against `prog8c-llvm`'s build |
-| `make irroundtrip` | a program built from the IR file that `p8c -ir` wrote is the same bytes as from its source |
-| `tools/benchmega65.sh` | loops of long, word and byte arithmetic on the MEGA65 as 6502 code and as 45GS02 code |
-| `make qemucmpir` | the same programs built from p8p8's IR by `prog8c-llvm`'s 68000 back end (`-codegen upstream`) |
-| `make qemucmp`, `make amigacmp`, `make amigacmp500` | programs built for qemu68k, the Amiga 1200 and the Amiga 500 by both compilers print the same in QEMU and in vamos |
-| `make stfloat`, `make amigafloat500` | the 68000 machines' float routines: some 17000 operations with random operands against Python's arithmetic, bit for bit, in Hatari; and the programs with floats built for the Amiga 500 print in vamos what they print on the host, to six digits |
-| `make stcmp`, `make stscreen`, `make stargs` | the Atari ST: programs built for `atarist` print in Hatari what they print on the host (`ST_TOS` names a TOS image, without it Hatari's EmuTOS runs; a program that Hatari's 68000 stops for a word at an odd address is counted apart), and the text screen in the three resolutions, read back from the screen's memory; `diskio` (a test of its own among the programs) and the command line |
-| `make genesiscmp`, `make genesissound` | the Sega Genesis: programs built for `genesis` print in MAME what they print on the host (no ROM file needed), and the sound test's tones are in MAME's recording |
-| `make maccmp` | the Macintosh Plus: programs built for `macplus` print in MAME what they print on the host (`MAC_ROMS` names MAME's ROM directory, `MAC_SYSTEM` a system disk of 800 KB; `tests/macrun.sh` says how it is done) |
-| `tools/bench68k.sh` | how long small benchmarks take on an Amiga 500 in Copperline, from both compilers |
-| `tools/bench65.sh` | the same benchmarks on a Commander X16 (`x16emu -c816`), from the reference compiler and from p8p8 for the 65C02 and the 65816 |
-| `tools/benchx16.sh` | upstream's benchmark program (ten workloads) on a Commander X16, built by the reference compiler and by p8p8 for the 65C02 and the 65816 |
-| `tools/kttests.py` | the Prog8 programs inside upstream's Kotlin unit tests (`PROG8_SRC` names the checkout), compiled by the reference compiler and by p8p8: where one accepts what the other rejects |
-| `tools/benchp8vi.sh` | the same for one command of a real program, the editor [p8vi](https://github.com/retrodores/p8vi), which it clones; needs a Kickstart 1.3 ROM (`COPPERCMP_ROM`) |
-| `make coppercmp`, `make amigacmpfloat` | upstream's Amiga examples show the same screen from both compilers in the Copperline emulator; the float program prints the same on an Amiga 1200 with an FPU |
-| `make gfxcmp` | programs built by both compilers draw the same in x16emu |
-| `make programs`, `make roundtrip`, `make corpus` | the front end over the whole reference material |
-| `make upstreamcheck` | not a test: what changed in Prog8 since the commit p8p8 follows, sorted by what it means here ([docs/UPSTREAM.md](docs/UPSTREAM.md)) |
-
-Set `EMUCMP_CODEGEN=own`, `GFXCMP_CODEGEN=own` or `BUILDALL_CODEGEN=own` to
-run those suites with p8p8's own 6502 code generator.
-
-### Layout
-
-| Path | What is there |
-|---|---|
-| `src/` | the compiler |
-| `lib/` | the library programs are built with (a submodule) |
-| `seed/` | the compiler's own earlier output, which it is built from |
-| `runtime/` | support code that some programs are built with |
-| `tests/` | test programs, scripts and expected output |
-| `docs/` | the differences from `prog8c`, the guide to overlays, the design, a tour of the internals, and the description of target files and the library |
-| `tools/` | helper scripts for the tests |
+The tests, which suite to run after which change, and the layout of the
+repository are in the repository's
+[docs/DEVELOPMENT.md](https://github.com/gillham/p8p8/blob/main/docs/DEVELOPMENT.md).  Nothing there is needed to
+compile programs with p8c.
 
 ## Licence and credits
 
