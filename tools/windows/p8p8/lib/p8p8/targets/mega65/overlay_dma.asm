@@ -32,6 +32,8 @@ OPEN    = $ffc0
 CLOSE   = $ffc3
 CHKIN   = $ffc6
 CLRCHN  = $ffcc
+GETIN   = $ffe4
+SCNKEY  = $ff9f
 CHRIN   = $ffcf
 CHROUT  = $ffd2
 READST  = $ffb7
@@ -59,9 +61,10 @@ thunk   lda  $ffff,y
         sta  target+1
         lda  wanted+2
         sta  target+2
-        lda  current            ; what is in now comes back afterwards
-        pha
+        lda  active             ; the overlay whose code is waiting for this call comes
+        pha                     ; back afterwards (0: the main program's, and nothing does)
         lda  wanted
+        sta  active
         jsr  bring
         lda  save_p
         pha
@@ -77,6 +80,7 @@ target  jsr  $ffff
         pla
         sta  save_p
         pla
+        sta  active
         jsr  bring
         lda  save_p
         pha
@@ -194,9 +198,17 @@ load
         ldx  #<fname
         ldy  #>fname
         jsr  SETNAM
+        lda  #0                 ; the name is in bank 0 (SETNAM does not say so, and BASIC
+        sta  $bd                ; 65's LOAD leaves bank 1 there)
+        sta  $be
         lda  #2
-        ldx  #8
-        ldy  #2
+        ldx  $ba                ; the device that was used last (the one the program came
+        cpx  #8                 ; from, unless it has used another since), when it is a
+        bcc  +                  ; disk device (8 to 30)
+        cpx  #31
+        bcc  ++
++       ldx  #8
++       ldy  #2
         jsr  SETLFS
         jsr  OPEN
         bcs  no_file
@@ -263,9 +275,39 @@ no_file
         jsr  CHROUT
         inx
         bne  -
-+       ldx  prog8_lib.orig_stackpointer        ; the program ends here
++       sta  loaded             ; (A is 0.  The program is still in memory and may be RUN
+        sta  current            ; again: nothing is loaded, nothing is in the window, and
+        sta  active             ; no overlay's code is running)
+        .if p8_overlay_reset != 0
+        ; A program that uses BASIC's zero page cannot go back to BASIC: it ends with a
+        ; reset, whose address its start put on the stack.  The message would be gone
+        ; with the screen, so a key is waited for first (the keyboard is scanned here:
+        ; the program may have the interrupt that does it turned off).
+        ldx  #0
+-       lda  message_key,x
+        beq  +
+        jsr  CHROUT
+        inx
+        bne  -
++
+-       jsr  GETIN              ; (what was typed before)
+        bne  -
+wait_key
+        jsr  SCNKEY
+        jsr  GETIN
+        beq  wait_key
+        ldx  prog8_lib.orig_stackpointer
+        dex                     ; (the reset's address stays on the stack: the program's
+        dex                     ; end returns there)
+        .else
+        ldx  prog8_lib.orig_stackpointer        ; the program ends here
+        .endif
         txs
         jmp  p8_sys_startup.cleanup_at_exit
+
+        .if p8_overlay_reset != 0
+message_key     .null  "press a key", 13
+        .endif
 
 message_file    .null  13, "?cannot load the program's overlays", 13
 fname           #p8_overlay_file
@@ -274,6 +316,8 @@ fname_end
 ; (in the program's memory: a thunk's three bytes, and what the call keeps)
 wanted          .byte  0, 0, 0
 current         .byte  0        ; the overlay in the window (0: none yet)
+active          .byte  0        ; the overlay whose code is running or waiting on the stack,
+                                ; innermost (0: none, only the main program's code is)
 loaded          .byte  0        ; $80 when the file has been read
 loading         .byte  0
 left            .word  0

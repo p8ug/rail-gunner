@@ -1,6 +1,548 @@
 # Changes
 
-## Unreleased
+## 0.13.0
+
+Level with upstream's master at ebb3cf8c5 and the LLVM branch at 4ec9240e1,
+as 0.12.0 was.  The Picocomputer 6502 is a whole target now, tried on the
+machine itself.
+
+Known: upstream's library for the 68000 machines has since gained
+`strings.find`, `strings.startswith`, `strings.endswith` and `math.atan2`;
+this release's copy does not have them yet.
+
+### Changed
+
+- What follows a statement that always leaves is not written: the rest of
+  a subroutine behind `if SWITCH return other(...)` with a constant that
+  is true, what is behind a `break` or a `continue`.  A subroutine of 64
+  bytes that is only such a switch in a build is 6.  What a label, assembly
+  or an included file in that rest makes reachable stays.
+
+- Smaller 6502 code in two places.  An element of a split word array as an
+  argument (`conv.str2ubyte(words[1])`) loads its two halves straight into
+  A and Y: 6 bytes for 14.  A call through a pointer variable
+  (`call(comparefunc)`) on a 65C02 jumps through the variable and no
+  longer copies it to the scratch pointer first: 8 bytes less.  A game for
+  the X16 that parses text with such calls is 27,401 bytes for 27,719.
+
+- MEGA65: `xmem` takes less of main memory.  Its copying to and from the
+  attic RAM is one routine in assembly that gives the DMA controller its
+  orders (it was Prog8 on top of `farmem`, with long arithmetic for every
+  piece): 587 bytes where it was 2,286.  A program that reserves a region
+  and copies to and from it is 2,862 bytes for 4,651; the same program for
+  the C64 with an REU is 2,884.  `xdev.bytes` (a long) is `xdev.banks` (the
+  size in 64 KB).
+- 45GS02: smaller code around the 32-bit instructions.  A call with a long
+  expression among its arguments (`xmem.fetch(&offset, region + index * 2,
+  2)`) put every argument in a temporary first and copied it to the
+  parameter afterwards; the long variable was copied before it was added
+  to, and the sum stored and fetched again.  Now the arguments go to the
+  parameters, the variable is read where it is and the sum is stored in the
+  parameter: a subroutine with two such calls is 163 bytes for 255 (157 as
+  6502 code).
+- 45GS02: a byte or a word out of a long variable (`msw(size)`,
+  `lsb(lsw(size))`) is read where the variable is; the whole long was
+  copied to a temporary first.
+
+- MEGA65: `mega65_fb` keeps its cells at `$1a000` and `$1a800` in bank 1
+  (they were at `$12000` and `$12800`), which leaves `$12000-$19fff` in one
+  piece: room for a network stack mapped in at `$12000`.  A program that
+  kept data of its own at `$1a000-$1afff` beside the frame buffer has to
+  move it.
+
+### Added
+
+- Picocomputer 6502 (`-target rp6502`): a plain program builds and runs.
+  p8c writes the machine's ROM file itself (`name.rp6502`: the program in
+  chunks with their CRC-32, and the reset vector), where a raw image had
+  to be packed with the SDK's Python tool; the program starts without
+  `%launcher none`; it ends through the system's EXIT call, with what
+  `sys.exit()` was given as its exit code (it ran on into nothing); a
+  newline is the console's; `sys.wait()` and `sys.waitvsync()` count the
+  RIA's frames (they did nothing); `-run` starts `rp6502-emu`.
+  `make rp6502cmp` runs the test programs in the emulator without a window
+  and compares what they print and how they end with the host's: 71 the
+  same.
+- Picocomputer 6502: the system's calls.  `diskio` (files and directories
+  under the names it has on other machines, and by descriptor),
+  `rp6502_xram` (the extended memory through its portal, files straight
+  into it, the devices' extended registers), `rp6502_process` (arguments,
+  starting another ROM), `rp6502_time` (the clock); `rp6502.api()` with the
+  RIA's stack for any call, the machine's attributes, and `sys.entropy()`
+  from its true random numbers.  A target file can say `newline = lf`:
+  `"\n"` is then a line feed, as this machine's console and files have it.
+- Picocomputer 6502: its extended memory is far memory.  `&ubyte X =
+  $10200`, `@($10200) = 5`, `peekw`, arrays and longs there: the generated
+  code goes through the RIA's portal (`far_portal` in the target file, far
+  memory for a CPU that has no instructions for it).
+- `-asset X=FILE` (Picocomputer 6502): a file inside the ROM file, under a
+  name (the program opens it as `ROM:X`) or at an address (the machine
+  loads it there, also into its extended memory).
+- Picocomputer 6502: video.  `rp6502_vga`: the canvas, the terminal on a
+  range of scanlines, characters, tiles, bitmaps, sprites of 1 to 8 bits
+  and of 16 bits a pixel, custom sprites, the pointer, palettes: what the
+  machine's manual has as macros and structures.  A line that is printed
+  ends with a carriage return and a line feed, as the terminal needs it.
+- Picocomputer 6502: overlays.  Each overlay is a file inside the
+  program's ROM file, read into a window of 8 KB at the top of memory by
+  the system's calls: the program stays one file, and nothing of the
+  extended memory is used.  About 5 ms for an overlay of 2.8 KB at 8 MHz.
+- Picocomputer 6502: `rp6502_net`, TCP connections on a machine with
+  Wi-Fi (the RIA W): `connect(host, port)`, `send`, `recv`, `connected`,
+  `listen` and `accept`, `close`, up to four at a time.  It works the
+  machine's modem emulation, set to plain TCP.  Tried on a machine (the
+  emulator has no network).
+- Picocomputer 6502: the library's `graphics` module (points, lines,
+  rectangles, circles and discs in a bitmap of 320 by 240 in 16 colours),
+  and sprites that turn and change size (`rp6502_vga.asprite`,
+  `asprite_turn`).
+- Picocomputer 6502: `rp6502_music`, a song of up to six tracks and
+  effects from tables, on the sound generator; and `p8rpassets`
+  (`tools/p8rpassets.py`, installed beside `p8c`), which makes bitmaps,
+  tiles with their map, sprite frames and palettes from PNG files and
+  8-bit samples from WAV files, to go into the ROM with `-asset`.
+- Picocomputer 6502: input and sound.  `rp6502_input`: the keyboard by
+  key, four gamepads, the mouse, the tablet's pointer.  `rp6502_sound`:
+  the eight channels of the sound generator, the OPL2, sampled sound.
+  `lib/docs/rp6502_sdk.md` has every module.
+
+- `-map` for a program with overlays (it wrote none): every overlay with
+  what is in it, the window, and what the overlays take of main memory;
+  `p8size` reports and checks them.
+- `-map` for a 6502 program that does not fit, in main memory or in an
+  overlay: the build fails as before, and the map of the program as it
+  would be is written, with how much it is too large.
+- `-map` for a machine with overlays says what cannot go into one, with the
+  reason (what `-overlayinfo` prints): `stays` and `apart` lines, and
+  `placing` for how an overlay comes into the window.  `p8analyze` takes
+  what stays from there and no longer guesses it: it had suggested moving
+  assembly that keeps its variables in its own code, which does not work
+  in an overlay that is copied in afresh.  It also finds the ways into
+  routines of the library (it counted 1 of 3 in a test), weighs a call
+  across overlays by whether the machine copies or changes a bank, names a
+  whole block in its `%overlay` lines only where the block is there
+  already, and reports the strings that `%option overlay_data` would move.
+  `--callbacks` lets subroutines whose address is taken move too (interrupt
+  handlers and what assembly names stay, by the map).
+- `p8analyze` (`tools/p8analyze.py`; `make install` puts it beside `p8c`),
+  experimental: `p8analyze overlays name.asm` reads the assembly and the map
+  of a 6502 program with overlays and reports the calls from one overlay
+  into another and from main memory into an overlay in a loop, and the
+  subroutines that only one overlay calls; with `--suggest`, `%overlay`
+  lines for a layout that fits, moving what runs least for its bytes first.
+  How often a call runs is estimated from the loops around it, in its own
+  subroutine and in its callers' back to the start.  README, "Which
+  routine goes in which overlay".
+
+- `-compat`: warnings for what upstream's compiler would not take, in the
+  program's own modules: a `byte` together with an unsigned word (`sb >
+  300`, `sb > uw`, which p8p8 computes and upstream refuses), the remainder
+  of a signed value on a 6502 machine, `%overlay`
+  and the overlay options, `%zeropage floatsafe`, an import of a module
+  that only p8p8's library has, a machine that upstream does not have
+  built in.  For a program that should build with `prog8c` as well.  It
+  knows these differences and no others.  README, "For a program that
+  should build with `prog8c` too".
+
+### Fixed
+
+- Picocomputer 6502, `rp6502_net`: `listen()` failed on the machine (the
+  firmware takes the port as `AT\L6502`, not the manual's `AT\L=6502`);
+  a caller that sent at once could lose its first bytes, so a listening
+  connection now has the modem answer by itself; and the other side's
+  closing is a read of exactly the modem's 14 bytes, no longer any data
+  that ends with them.
+
+- The compiler crashed ("while generating the IR") on a block variable
+  whose first value needs a decision when the program starts: an `if`
+  expression that is not a constant as a whole (`if SWITCH memory(...)
+  else $0400` among them), `or` and `and` that stop early.
+
+- X16: a call through a pointer (`call(routine)`) from code in an overlay
+  jumped to a wrong address.  The pointer is handed to the way out of the
+  overlay in the scratch pointer, and the peephole pass dropped the two
+  stores to it as unused.  Found by building a layout that `p8analyze`
+  suggested, which had moved such a subroutine into an overlay.
+
+- `%overlay` lists: a subroutine of a block that stays in main memory,
+  when it is assembly that names the block's other routines or variables
+  without the block's name (`conv.str_uw`, `conv.str_ubhex`), did not
+  assemble: "not defined symbol".  It is written inside the block's names
+  now, as where the block itself is.
+- `%overlay` lists: a name was looked up from wherever the compiler had
+  last been, so a private subroutine was refused or not depending on the
+  order of the modules, and the error named another file than the list's.
+  A list can name a private subroutine: it says where the code goes and
+  calls nothing.
+
+- Building a very large program for the host (the LLVM targets) never
+  ended once the program had more than 16,384 variables: the size of a
+  table in the LLVM back end was a 16-bit number, and doubling it past
+  32,768 made it 0.  The compiler's own source reached that number.  The
+  seed is new with this fix, since the seed of 0.12.1 cannot build the
+  sources any more.
+
+- A 6502 program could fail to build with `error: can't calculate stable
+  value` and `64tass: fatal error: too many passes` at a branch.  It is
+  the assembler's: with `--long-branch` it sends a branch that does not
+  reach its label to a `jmp` to the same label nearby, and with many
+  branches to one label at the wrong distance each pass undoes the one
+  before.  p8c now writes the branch that 64tass names out as the long
+  form itself (`bne x` as `beq *+5` / `jmp x`, three bytes) and runs the
+  assembler again.  Seen in a program with 22 branches to the end of one
+  subroutine.
+- A subroutine defined in the body of a `while`, a `do`-`until` or a
+  `repeat` without a count was refused ("subroutines can only be defined in
+  the scope of a block or within another subroutine").  Upstream takes it
+  there, because it makes labels and jumps of these loops before it checks,
+  and programs have it: a parser with its helpers inside its `repeat {`.
+  Such a subroutine is the enclosing subroutine's own now, as upstream's.
+  In a `for`, a counted `repeat`, an `if` or a `when` it is an error in
+  both compilers, as before.
+- A signed value with a number that only the unsigned type of its size
+  holds is an error now, with upstream's message (`no implicit cast
+  available from UBYTE to BYTE for value 200.0`): `if sb > 200`, `sw ==
+  $ffff`, `sb + 200`, `sb += 200`.  It was built with the number taken as
+  the value's type, 200 as -56, so that -3 > 200 was true and a byte equal
+  to 253 was possible.  The same for an unsigned word compared with a
+  negative number (`uw == -1`: `left and right operands aren't the same
+  type: uword vs word`).  Bitwise operators take such numbers as before.
+  A program that has such a line says which it means with a cast:
+  `(sb as ubyte) > 200` or `sb > (200 as byte)`.
+- C64 and VIC-20 with JiffyDOS: after a `%zeropage basicsafe` program with
+  many zero page variables the function keys printed garbage (F1 a stray
+  character for the directory).  The list gives out the tape's locations
+  that JiffyDOS uses between its commands: `$b0-$b1`, the address of its
+  function keys' texts, `$be`, its default drive, `$bf` on the C64 and
+  `$9b` on the VIC-20.  A program that gets one of them for a variable now
+  saves it at its start and puts it back at its end, at `sys.exit()` too:
+  10 bytes for each location and 4 once (44 for all four of a C64),
+  nothing in a program that gets none.  The lists are upstream's as
+  before.  The locations are a line of the target file, `zp_restore`
+  (`docs/TARGETS.md`).  Found by reading JiffyDOS 6.01's ROMs against the
+  stock ones (`tools/romzpdiff.py`); the C128's needs nothing.
+  `lib/docs/jiffydos.md`.
+
+## 0.12.1
+
+Level with upstream's master at ebb3cf8c5 and the LLVM branch at 4ec9240e1,
+as 0.12.0 was.
+
+### Added
+
+- Commander X16: the loader of a program with overlays looks for the
+  program's file in more than one place: the current directory, the
+  directories the build names with the new option `-ovpath DIR`, the root
+  of the disk, and when it is in none of them it asks for the name.  So a
+  program can be started from another directory than its own.  The file
+  has a stamp that the loader has too: a file of the right name but of
+  another build is passed over (it was loaded, and ran or crashed).  A
+  loader of this version does not take a `.non` file of an earlier one;
+  the two are written together.  The loader is some 700 bytes for 311; the
+  part that stays in memory while the program is read is smaller than it
+  was.
+- `-depfile FILE`: after a build, a rule for make with the program and
+  every file it was built from: the modules that were imported (the copy
+  that was taken, wherever it is), `%asminclude` and `%asmbinary` files,
+  the target's file, and what 64tass read by itself.  A Makefile includes
+  it (`-include build/*.d`) in place of a list kept by hand.  README,
+  "Dependencies for make".
+- C64 and C128: a program with overlays that does not find its file in the
+  current directory looks in the root of the disk (`//:name.non`, on a
+  drive with directories).  Tried on a C64 Ultimate.
+- `-ovnofallback`: the overlay file is looked for in the current directory
+  only.  The X16's loader is 518 bytes for 702 then and does not ask; a C64
+  or C128 program is 20 bytes shorter.  An error together with `-ovpath`.
+- `-ovname FILE`: the overlay file under a name of its own, where `-o
+  game-x16.prg` alone gives `game-x16.non`.  For the X16, the C64, the C128
+  and the MEGA65.
+
+### Fixed
+
+- A byte compared with a number that does not fit a byte gave the wrong
+  answer: `if b > 345` (or `b > MAXIMUM - HEADER` with constants) compared
+  the byte with the number cut to eight bits, 89, so that 183 > 345 was
+  true.  For every machine and the host.  The comparison is one of words
+  now, as upstream's; the same for a word against a number beyond 65535.
+- A call of a subroutine with several values inside an expression (`if
+  strings.find(s, c) != 255`, `if pair(x) == 3`) is an error now, with
+  upstream's message.  It was built: for a 6502 with a value that was
+  never set in place of the result, for the host as LLVM IR that clang
+  refused.  Upstream refuses it for an `asmsub`; p8p8 for an ordinary
+  subroutine too (`docs/DIFFERENCES.md`).
+- C64 and C128: an overlay file that is not the program's no longer runs
+  or crashes.  The program wrote every record of the file to the address
+  the file gave, so a text file under the name wrote anywhere, and the
+  file of another build ended at READY without a word.  Records are
+  checked before they are written and the overlays' sum after reading;
+  such a file gives `?mismatch` and the message, a file that ends too
+  early the message.  Some 110 bytes with the root's name (2,792 for 2,682
+  in the suite's program).
+- C64, C128 and MEGA65: `RUN` again after the overlays could not be loaded
+  hung the machine.  The program had noted the overlays as loaded before it
+  tried, and the second run called into an empty window.  It tries again
+  now, and gives its message again.
+- C64, C128 and MEGA65: a program without `%zeropage basicsafe` that could
+  not load its overlays went back to BASIC, which then hung at the first
+  line typed: the program had used BASIC's zero page, and such a program
+  ends with a reset.  It now gives its message, waits for a key (`press a
+  key`) and resets.  41 bytes in such a program, none in a `basicsafe` one.
+- The Windows archive of a release has its name again
+  (`p8p8-<version>-windows-x86_64.zip`): the script that makes it named it
+  after the last document it copied, `SNES.zip`.  (0.12.0's was renamed on
+  the release page; what is in it was right.)
+
+## 0.12.0
+
+Level with upstream's master at ebb3cf8c5 and the LLVM branch at 4ec9240e1,
+as 0.11.1 was.
+
+### Changed
+
+- The 68000 machines are described by a `target.properties` in the library
+  like every other machine (`targets/amiga500/`, `amiga1200`, `qemu68k`,
+  `atarist`, `macplus`, `genesis`): the processor, the kind of program
+  file, whether there can be an FPU.  The compiler no longer knows them by
+  name, so a file of your own can make a variant of one
+  (`docs/TARGETS.md`, "The 68000 machines").  The programs built are the
+  same, byte for byte.  The three that upstream's compiler has built in
+  still work with a library that has no file for them.
+- Overlays on the C64 and the C128 are read from the disk once, not at
+  every start: the REU keeps them while the machine is on, and a program
+  first looks whether its overlays are there (it compares a sum of their
+  bytes with the one the compiler made).  Then the file is not read and
+  need not be on the disk, also when the REU was started from an image
+  that has them.  A byte changed by something else is noticed and the file
+  read again.
+- `reu.stash_rect` and `reu.fetch_rect` copy a rectangle as one piece, with
+  only the main memory address and the length set for each row: 200
+  rectangles of 20 by 8 took 39 jiffies and take 16.  (A rectangle across
+  the end of a bank of the REU goes a row at a time, as before.)  The
+  module leaves no variables in a program that does not call it.
+
+- Overlays on the C64 and the C128 are at another place in the REU: behind
+  a catalog of $1000 bytes, overlay n at n * $1000 (it was (n - 1) *
+  $1000), and on an REU of 2 MB or more the whole area starts at $080000,
+  leaving the first 512 KB to programs that know no more.  A program that
+  kept data of its own in the REU "behind the last overlay" asks `xmem` for
+  a region now.  The target file's `overlay_store` (`auto`, `0`,
+  `$080000`) says where the area is.  The transfers of the overlays' code
+  are made with interrupts off and set every register of the REU.  A
+  program stops with `?reu full: kept data where overlays go` instead of
+  overwriting what another program asked to be kept.
+
+### Fixed
+
+- A large program for a 6502 machine could crash the compiler ("internal
+  error: the compiler crashed while generating 6502 code"): with 8,190
+  or more registers in its intermediate code, two tables of the
+  zero-page allocation were made far too small.  Whether it then crashed
+  depended on the exact program, so a statement more or fewer made it go
+  away.
+- A block in an overlay, with a constant, of which no subroutine is used
+  (so that the overlay has nothing in it): the program did not assemble,
+  "not defined symbol", because the block's name was nowhere.
+- `-encoding` no longer changes the strings of the library's modules, only
+  those of the program's own (as a `%encoding` in the main module does
+  with upstream's compiler).  With `-encoding iso` on the Commander X16,
+  `diskio`'s `",s,?"`, `'w'` and `'s'` became lowercase ISO, which the DOS
+  does not know: every `f_open_w` and `delete` failed.
+- A subroutine with a `defer` that nothing called was kept in the program,
+  with everything it calls, as soon as a subroutine that is called had a
+  `defer` too: the routine that runs all pending defers at `sys.exit` calls
+  the handler of each such subroutine, and that counted as a use.  It no
+  longer does, and the calls for the subroutines that are left out are
+  taken out of that routine.  A test case of 420 bytes is 341; a text UI's
+  editor demo lost 3.5 KB of menu code that it never called.
+- A long multiplied by a long gave 0 on every 6502 machine when the
+  multiplier's bits were all in the high bytes of its two words after one
+  shift: `x * 1024`, `x * 512`, `x * $20000`, `x * -1024` with variables
+  (a constant power of two is a shift and was right).  The library's
+  routine ended its loop on two of the multiplier's four bytes.  It is
+  upstream's routine (`math.asm`): p8p8's library has a copy with the test
+  on all four.  Found by the p8vi editor, whose region for its text came
+  out with a size of 0.  `make c64libcheck`.
+- `xmem`'s catalog was in the wrong place: its entries were $800 from the
+  area's start and ran on to $17bf, into the first overlay's place at
+  $1000 (a cast without parentheses in the address).  A program with
+  overlays whose catalog was made after the overlays were loaded had the
+  start of overlay 1 zeroed in the REU, and stopped when that overlay was
+  brought back.  The entries are at $40 to $fff, as the documents and
+  `tools/reucat.py` have it.  A catalog that an earlier build left is not
+  found once, and what was kept in it is lost.  Found by the p8vi editor.
+- `xmem.keep` and `xmem.reserve` refuse a size of 0 (they return 0 and set
+  `failed`): they gave out an address at the very end of the memory, where
+  nothing is, and what was written there came round to the catalog.
+- C64 and C128: `txt.setcc` put the colour into other memory when the
+  program had moved its screen (and written the new rows into the
+  library's table of screen rows, as a text UI with a font of its own
+  does): it made the colour's address of the screen row's, by adding $d4
+  to its high byte, which is right at $0400 only.  It takes it from the
+  table of colour rows now.  With the screen at $0400 nothing changes; a
+  program that calls `setcc` and not `setclr` is some 70 bytes larger (that
+  table).  This is upstream's routine: the two targets have copies of
+  `textio` of their own now.  `make c64libcheck`.
+- Overlays on the C64, the C128 and the MEGA65: after a call from the main
+  program into an overlay, the overlay that had been in the window before
+  was copied back, though nobody waited for it; a loop in the main program
+  that called one overlay after another one had been used paid two copies a
+  call.  Now only an overlay whose code waits on the stack comes back (also
+  when it called the main program and that called another overlay).  On a
+  C64 in VICE, 4,000 such calls: 25 jiffies, 116 before; two overlays in
+  turn 68 as before; from one overlay into another 142 (139).  A thunk is
+  6 bytes longer.  `tests/overlay/waiting.p8` in `make overlaycheck`.
+- Overlays with `-o`: a program built with `-o build/other.prg` wrote
+  `other.non` but asked its machine for the source's name (`game.non`), and
+  stopped with "?cannot load the program's overlays" (C64, C128, MEGA65;
+  on the Model 4 the same with `/OV1` and `/OV2`).  It now asks for the
+  file that was written.
+- `defer` in a subroutine of an overlay did not build ("not defined
+  symbol p8ovt_..._prog8_invoke_defers"): the routine that runs a
+  subroutine's defers at `sys.exit` is called from the main program and had
+  no way into the overlay.  `tests/overlay/defers.p8` runs in
+  `make overlaycheck` on the X16, the C64, the C128 and the MEGA65, built
+  under another name with `-o`.
+- MEGA65: a program started from BASIC with `LOAD` and `RUN` gave its files
+  names of question marks, and could not rename or find them.  The KERNAL
+  reads a file's name from the bank in `$bd`, which its SETNAM does not set
+  and BASIC 65's `LOAD` leaves at 1; a program's names are in bank 0.  (Not
+  seen before: xmega65's `-prg` and `RUN"*"` leave 0 there.)  The start-up
+  code now calls SETBNK(0, 0), and `cbm.SETNAM` sets the names' bank to 0 at
+  every call, so that a program which chooses another bank for its data
+  still names its files.  `cbm.SETBNK` is new in the MEGA65's `syslib`.
+  `make m65lib` has a program started by `LOAD` on a disk image, with the
+  disk's directory after it.
+- MEGA65: a program's overlays are read from the device that was used last
+  (`$ba`), not from 8 in every case, and with the name's bank set.
+- Commander X16: the loader of a program with overlays read `name.non` from
+  device 8 whatever it was loaded from itself.  It now reads it from the
+  ROM's current device (`$0292`, which LOAD has just set), and from 8 only
+  when that is not a disk device (8 to 30).  Tried in x16emu: loads as
+  before from 8, fails with its message when the current device is set to
+  an empty 9, falls back to 8 for 200.
+- PET (`-target pet32`): `%zeropage kernalsafe` and `%zeropage full` gave
+  variables the locations of the interrupt's own vector (`$90-$95`) and,
+  with `kernalsafe`, of the screen editor (the cursor's line pointer and
+  column, the line table) and the open files.  A program with enough zero
+  page variables stopped at its next interrupt or printed into memory.
+  These were upstream's lists.  The new ones are made from the ROMs
+  (BASIC 4, the 40 and the 80 column editors): `full` is everything the
+  interrupt handler does not read or write, `kernalsafe` is BASIC's part,
+  `$00-$8c` without `$10` and `$77-$78`.  Tried in VICE as a 4032 and an
+  8032 with a program that fills every free location, prints, reads the
+  keyboard, waits and compares: nothing changed, where the old lists never
+  reached the end.  `%zeropage basicsafe` is as it was.
+- `%zeropage full` on the C64, the C128 and the VIC-20: the lists (upstream's)
+  had locations of the interrupt handler in them.  `$c6`, the number of keys
+  in the buffer, changes at every key press.  On the C64 `$cc` switches the
+  cursor's blinking: a variable there that is 0 made the interrupt count in
+  `$cd-$cf` and write through `($d1)` and `($f3)`, more variables of the
+  program (seen in VICE: 237 locations set to 0, 4 not 0 five seconds
+  later).  On the C128 the editor's part of the interrupt reads `$d7-$d9`,
+  `$e0-$e3`, `$ec` and `$f1` (from the ROM; not seen to fail).  All of these
+  are out of the lists now, so a `%zeropage full` program has some variables
+  in other places than before.
+
+### Added
+
+- C128 and Commander X16: the `keyboard` scanner (below) for them too.
+  The C128's reads all eleven lines (number pad, ESC, TAB, ALT, the top
+  row's cursor keys) from thirteen bytes in low memory, because its
+  interrupt arrives with the BASIC ROM over the program.  The X16's takes
+  the KERNAL's word of each key (`cx16.KEYHDL`) and the KERNAL's tables of
+  the layout that is set; any number of keys at once.  A key that is let
+  go is passed on to the KERNAL, so that its own modifiers and joystick
+  keys do not stay held, and Pause, which a PC keyboard sends without a
+  release, is one STOP for every press (RUN with shift).  The X16's was
+  tried on a real machine with the US layout, the C128's in x128 only:
+  see "Tested" in `lib/docs/keyboard.md`.
+- C64 and VIC-20: `keyboard`, a scanner of the keyboard's matrix that a program turns
+  on (`%import keyboard`; `lib/docs/keyboard.md`).  A key is an event of
+  three things: what it types, which key it is (C= with X is `'x'`, CTRL
+  with S is `'s'`), and the modifiers that were held when it went down,
+  the two shift keys apart.  Several keys at once, `down()` for each, the
+  matrix as bytes, repeat with its delay and rate.  A scan with a ghost in
+  it, or with port 1's joystick on the lines, counts for nothing.  On
+  every other machine the module builds and says that there is no scanner
+  (`keyboard.AVAILABLE`).  `make keycheck`.  First part of
+  `docs/KEYBOARD-DESIGN.md`; what a pressed key gives on the real matrix
+  is tried by hand (`tests/keyboard/show.p8`), not by a suite.  What a
+  scan makes of the keyboard is in 6502 assembly on these machines and in
+  Prog8 elsewhere (the tests run both): about 580 bytes, 0.3 ms a scan
+  with no key down and 1.5 ms when one goes down, and nothing of the
+  program's is saved for it (`on()` no longer goes through `sys.set_irq`).
+  The VIC-20's had no key pressed on it yet, real or emulated.
+
+- C64 and C128: `reu`, a driver for the RAM Expansion Unit
+  (`%import reu`; `lib/docs/reu.md`).  `reu.detect()` finds the size, 128 KB
+  to 16 MB, without changing the REU's memory; `stash`, `fetch`, `exchange`,
+  `verify`, `fill` and copies of rectangles take a long address and are
+  split at the end of a 64 KB bank.  Every copy sets all of the REU's
+  registers with interrupts off, so several users of the REU (and the
+  compiler's overlays) do not disturb each other.  `make reucheck` runs it
+  in VICE with every size.  It is the first part of
+  `docs/XMEM-DESIGN.md`.
+- C64 and C128: `xmem`, regions of the REU by name (`%import xmem`;
+  `lib/docs/xmem.md`), so that a program, its libraries and the compiler's
+  overlays share one REU.  `xmem.reserve(name, size)` gives a region for
+  this run, `xmem.keep(name, size)` one that stays over a reset and other
+  programs' runs and is found again by its name; a catalog in the REU says
+  who has what.  `tools/reucat.py` lists the catalog of an REU image on the
+  host and takes a region out of it.
+- C64 and C128: two containers on a region of the REU.  `xstream`: bytes
+  appended and read at a position, longer than 64 KB (a download), also in
+  a kept region that the next program finds.  `xrects`: a stack of
+  rectangles of main memory (the screen under a menu), saved and put back
+  where they came from.
+- Commander X16: `xmem` on the banked RAM, with the same regions, catalog
+  and containers as on the REU; the area starts behind the program's
+  overlay banks.  `xmem.ALWAYS` (the machine always has the memory) and
+  `xmem.MAPPED` with `xmem.map()` (it can be used in place) say what is
+  different.
+- MEGA65: `xmem` on the attic RAM (from $8020000, behind the overlays'
+  place; 8,064 KB in xmega65), copied by DMA.
+- C128: `xmem` uses RAM bank 1 (62 KB) when there is no REU, so every C128
+  has extended memory; with an REU nothing changes.
+- `xmem` is smaller: with `xpages` it adds 3.0 KB to a C64 program (the
+  catalog and the page cache are in assembly), where the first version
+  added 5.7 and the second 4.6.  It counts in pieces of 256 bytes inside, so
+  a region starts at a multiple of 256 and its size is rounded up to one.
+  `xpages.slot()` puts a slot of the page cache at an address of its own.
+- `xpages`: a cache of pages in a region, after the page store of the p8vi
+  editor: `map(page)` gives a page's bytes, `changed()` and `sync()` write
+  back.  Up to four slots in main memory where the memory is copied (the
+  REU), none and no copying where it is mapped (the X16).
+- `%import xmem` (and `xstream`, `xrects`, `xpages`) on every other machine: the same
+  routines with nothing behind them, `xmem.AVAILABLE` false, so that code
+  shared between machines is written once and the part for extended memory
+  is left out where there is none.
+- `p8c_build.OVERLAYS` (`%import p8c_build`): a constant that the compiler
+  sets, `true` in a program with code in overlays.  `xmem.OVERLAYS` is the
+  same where the overlays are in the REU.  A library can make it its
+  default for keeping its own data there (`const bool USE_XMEM =
+  xmem.OVERLAYS`): a program that needs the REU anyway gets that, and a
+  program without overlays has nothing of `xmem` in it (the test program:
+  4,196 bytes with overlays, 399 with `-nooverlays`).  p8p8's own.
+
+- `make install` and the release archives put the documents for writing
+  programs in `share/doc/p8p8`: the README, this list, the pages on target
+  files, differences, overlays and the machines, and the library's SDK
+  references (`lib/docs/`).  In the archives they were in `docs/` before,
+  without the library's; the pages about the compiler's insides (design,
+  internals, following upstream) are now in the repository only, and the
+  links to them lead there.  The licence is there too.
+- `p8c -version` and `p8c -h` say where the documents are (found from where
+  the compiler is, like the library).
+- `docs/DEVELOPMENT.md` has the README's "Working on the compiler" (the
+  tests, the layout of the repository): the installed README is for using
+  the compiler.
+- `tools/zptrace.py`: follows 6502 ROM code from given entries and lists
+  the zero page locations it reads and writes, to check a target's zero
+  page lists against the machine (`docs/TARGETS.md`).
+- `make zpcheck` (`tests/zpcheck.py`): for the C64, the C128, four VIC-20s,
+  the Plus/4 and the PET with 40 and 80 columns, every `%zeropage` mode's
+  list is filled and compared after five seconds in VICE, and the interrupt
+  handler in the ROM is followed for what it uses: 54 runs.
 
 ## 0.11.1
 
